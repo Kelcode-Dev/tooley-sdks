@@ -1,0 +1,3 @@
+# SDK repository guidance
+
+Keep changes focused, secure and maintainable. Each language package has its own version, dependencies, tests and release workflow. Preserve the authoritative commercial API snapshot and generate types from it. Do not hardcode processor catalogues. Never automatically retry credit-consuming requests or one-time credential redemption; maintain idempotency and respect rate limits and retention. Never log credentials or user data. Use GitHub-hosted runners for public CI. Run relevant contract, build, test and packaging checks before committing. Use conventional commits. Do not push or publish without explicit approval. Document limitations and intentional trade-offs.

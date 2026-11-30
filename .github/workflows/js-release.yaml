@@ -1,0 +1,38 @@
+name: Stage JavaScript release
+on:
+  push:
+    tags: ['js/v*']
+permissions:
+  contents: read
+concurrency:
+  group: npm-js-release
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks'
+    runs-on: ubuntu-latest
+    environment: npm-production
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - name: Validate tag
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); if(process.env.GITHUB_REF_NAME !== `js/v${p.version}`) process.exit(1)'
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm pack --dry-run
+      - name: Stage package using OIDC
+        run: npm stage publish --access public
