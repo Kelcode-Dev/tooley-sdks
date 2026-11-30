@@ -2,7 +2,7 @@
 
 ## Before first publication
 
-1. Confirm the API origin discrepancy and run live smoke tests with a dedicated test wallet against the production API or a controlled environment. Do not use a real customer's wallet.
+1. Run live smoke tests with a dedicated test wallet against the production API or a controlled environment. Do not use a real customer's wallet.
 2. Confirm `@kelcode/tooley` is available within the npm organisation and approve the Apache 2.0 licence.
 3. Use GitHub-hosted runners for this public repository; remove access to Homeops. Protect `main` and the `js/v*` tag namespace against untrusted writers. Configure the `npm-production` environment to allow only approved release tags, with required reviewers where available.
 4. Install a supported Node.js LTS and current npm CLI (11.5.1 minimum for OIDC; a newer version supporting `npm stage publish` is required for staging). In `packages/js`, run `npm ci`, `npm audit --audit-level=high`, `npm test` and `npm pack --dry-run`. Verify the tarball contents.

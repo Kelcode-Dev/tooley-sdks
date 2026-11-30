@@ -17,7 +17,7 @@ For CommonJS use `const { TooleyClient } = require('@kelcode/tooley')`.
 
 ## Client options
 
-`apiToken` is optional for public operations; authenticated operations require it. Pass it explicitly from your own secret management system. `baseUrl` overrides the default `https://api.tooley.work` and must be a trusted HTTPS origin; the supplied OpenAPI snapshot declares `https://tooley.work` instead, pending upstream confirmation. `timeoutMs` defaults to 60 seconds per HTTP request (including response consumption). `fetch` is an optional trusted transport override, primarily for testing. The client does not follow redirects, persist credentials or emit telemetry. Never embed tokens in browser code or log them.
+`apiToken` is optional for public operations; authenticated operations require it. Pass it explicitly from your own secret management system. `baseUrl` overrides the default `https://api.tooley.work` and must be a trusted HTTPS origin. The supplied production OpenAPI snapshot declares the same default origin. `timeoutMs` defaults to 60 seconds per HTTP request (including response consumption). `fetch` is an optional trusted transport override, primarily for testing. The client does not follow redirects, persist credentials or emit telemetry. Never embed tokens in browser code or log them.
 
 ## Methods
 
