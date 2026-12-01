@@ -22,7 +22,26 @@ export class TooleyError extends Error {
 export class TooleyApiError extends TooleyError {
   constructor(public readonly status: number, public readonly code: string, message: string, public readonly retryAfterMs?: number) { super(message); }
 }
-export class TooleyTransportError extends TooleyError {}
+// Only expose recognised transport codes, never arbitrary exception messages or causes.
+const transportCodes = new Set([
+  'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT',
+  'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'ERR_TLS_CERT_ALTNAME_INVALID'
+]);
+function transportCode(error: unknown): string | undefined {
+  // A custom fetch implementation may throw arbitrary objects (including getters).
+  try {
+    for (const value of [error, (error as { cause?: unknown } | null)?.cause]) {
+      const code = (value as { code?: unknown } | null)?.code;
+      if (typeof code === 'string' && transportCodes.has(code)) return code;
+    }
+  } catch { /* Diagnostics must not replace the original failure. */ }
+  return undefined;
+}
+export class TooleyTransportError extends TooleyError {
+  constructor(message: string, public readonly transportCode?: string) { super(message); }
+}
 export class TooleyProtocolError extends TooleyError {}
 export class TooleyTimeoutError extends TooleyError {
   constructor(message: string, jobId?: string) { super(message); this.jobId = jobId; }
@@ -84,10 +103,10 @@ export class TooleyClient {
     let response: Response;
     try {
       response = await this.#fetch(`${this.#baseUrl}${path}`, { method, headers: requestHeaders, body, signal, redirect: 'error', cache: 'no-store' });
-    } catch {
+    } catch (error) {
       if (options.signal?.aborted) throw new TooleyAbortedError('Request aborted');
       if (deadline.aborted) throw new TooleyTimeoutError('Request timed out');
-      throw new TooleyTransportError('Could not complete Tooley API request');
+      throw new TooleyTransportError('Could not complete Tooley API request', transportCode(error));
     }
     if (!response.ok) {
       let data: unknown;
@@ -150,8 +169,13 @@ export class TooleyClient {
         await sleep(delay, signal);
       }
     } catch (error) {
-      if (options.signal?.aborted) throw new TooleyAbortedError('Polling aborted; the job may still be running');
+      if (options.signal?.aborted) {
+        const aborted = new TooleyAbortedError('Polling aborted; the job may still be running');
+        aborted.jobId = jobId;
+        throw aborted;
+      }
       if (deadline.aborted) throw new TooleyTimeoutError('Polling timed out; the job may still be running', jobId);
+      if (error instanceof TooleyError) error.jobId = jobId;
       throw error;
     }
   }

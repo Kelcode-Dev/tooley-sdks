@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0
+
+- Initial release candidate for the Tooley commercial API v1.3.0
+- Node.js 22+ with ESM, CommonJS and TypeScript declarations
+- Dynamic tool discovery, asynchronous jobs, streamed downloads, wallet and purchase operations
+- Caller-controlled idempotency, rate-limit-aware polling and safe error diagnostics
+- No runtime dependencies

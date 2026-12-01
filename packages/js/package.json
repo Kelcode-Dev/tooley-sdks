@@ -13,7 +13,7 @@
       "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": ["dist", "README.md", "LICENSE", "CHANGELOG.md"],
   "engines": { "node": ">=22" },
   "repository": { "type": "git", "url": "git+https://github.com/Kelcode-Dev/tooley-sdks.git", "directory": "packages/js" },
   "homepage": "https://tooley.work/docs/api",
@@ -25,6 +25,8 @@
     "check:contract": "node scripts/generate-types.mjs --check",
     "build": "tsc -p tsconfig.json",
     "test": "npm run check:contract && npm run build && node --test tests/*.test.mjs",
+    "test:package": "node scripts/test-package.mjs",
+    "test:integration": "node integration/test-integration.mjs",
     "prepack": "npm run check:contract && npm run build"
   },
   "devDependencies": { "typescript": "5.8.3" }

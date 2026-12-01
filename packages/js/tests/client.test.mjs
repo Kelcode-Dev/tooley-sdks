@@ -85,13 +85,13 @@ test('polling can recover from a 429',async()=>{
   assert.equal(calls.length,2);
 });
 test('unknown job states fail closed',async()=>{
-  const {client}=fixture(()=>json({state:'surprise'}));
-  await assert.rejects(client.waitForJob('j'),TooleyProtocolError);
+  const {client}=fixture(()=>json({state:token}));
+  await assert.rejects(client.waitForJob('j'), e => e instanceof TooleyProtocolError && e.jobId === 'j' && !e.message.includes(token));
 });
 test('abort stops polling without cancelling server-side job',async()=>{
   const controller=new AbortController();
   const {client,calls}=fixture(()=>{controller.abort();return json({state:'queued'});});
-  await assert.rejects(client.waitForJob('j',{signal:controller.signal}),TooleyAbortedError);
+  await assert.rejects(client.waitForJob('j',{signal:controller.signal}), e => e instanceof TooleyAbortedError && e.jobId === 'j');
   assert.equal(calls.length,1);
 });
 test('binary download is streamed, not JSON parsed',async()=>{
@@ -119,4 +119,22 @@ test('remaining operations use correct methods, paths and auth',async()=>{
 test('proxy errors do not disclose raw HTML or credential',async()=>{
   const {client}=fixture(()=>new Response(`<html>${token}</html>`,{status:502}));
   await assert.rejects(client.getBalance(), e=>e instanceof TooleyApiError&&!e.message.includes(token)&&e.status===502);
+});
+
+test('transport diagnostics expose recognised codes without retaining raw exceptions', async () => {
+  const cause = Object.assign(new Error(token), {code: 'ENOTFOUND'});
+  const {client} = fixture(() => { throw new TypeError(token, {cause}); });
+  await assert.rejects(client.getBalance(), e => e instanceof TooleyTransportError &&
+    e.transportCode === 'ENOTFOUND' && e.cause === undefined && !e.message.includes(token));
+});
+test('transport diagnostics reject arbitrary codes and hostile getters', async () => {
+  for (const failure of [{code: token}, {get cause() { throw new Error(token); }}]) {
+    const {client} = fixture(() => { throw failure; });
+    await assert.rejects(client.getBalance(), e => e instanceof TooleyTransportError &&
+      e.transportCode === undefined && e.cause === undefined && !e.message.includes(token));
+  }
+});
+test('direct polling errors retain the known job ID', async () => {
+  const {client} = fixture(() => { throw new Error('network'); });
+  await assert.rejects(client.waitForJob('j'), e => e instanceof TooleyTransportError && e.jobId === 'j');
 });

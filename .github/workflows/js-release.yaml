@@ -27,12 +27,14 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
+      - name: Install staging-capable npm
+        run: npm install --global npm@11.15.0 --ignore-scripts
       - name: Validate tag
         run: |
           node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); if(process.env.GITHUB_REF_NAME !== `js/v${p.version}`) process.exit(1)'
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
       - run: npm test
-      - run: npm pack --dry-run
+      - run: npm run test:package
       - name: Stage package using OIDC
         run: npm stage publish --access public

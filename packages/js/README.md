@@ -46,7 +46,7 @@ Consult `getTool(slug)` before submitting: for tools with `input.files.min === 0
 
 Admission reserves the price; success settles the reservation; failure or eligible cancellation releases it. The SDK never retries chargeable submissions automatically. Supply a stable `idempotencyKey` (1–200 printable non-space ASCII characters) for each logical request and reuse it with identical input and parameters after an ambiguous failure. If omitted, a random key is generated and exposed as `error.idempotencyKey` on SDK submission errors. For recovery across process restarts, persist your own key before submitting. A new key may create a new chargeable job. Polling honours HTTP 429 Retry-After within its deadline. `run` exposes the known `jobId` on SDK polling errors.
 
-`TooleyApiError` carries `status`, `code`, `message` and optional `retryAfterMs`. Other errors include `TooleyTransportError`, `TooleyTimeoutError`, `TooleyAbortedError` and `TooleyProtocolError`. The SDK does not validate every JSON response against the schema at runtime. A job's `error.retryable` is an advisory signal; the SDK does not resubmit on that basis.
+`TooleyApiError` carries `status`, `code`, `message` and optional `retryAfterMs`. A `TooleyTransportError` may include a recognised `transportCode` (for example `ENOTFOUND`); raw transport exceptions are not retained. Polling errors include the known `jobId`. Other errors include `TooleyTimeoutError`, `TooleyAbortedError` and `TooleyProtocolError`. The SDK does not validate every JSON response against the schema at runtime. A job's `error.retryable` is an advisory signal; the SDK does not resubmit on that basis.
 
 ## Purchasing
 
@@ -54,4 +54,4 @@ The hosted checkout request requires `email`, `email_confirmation` and the custo
 
 ## Development
 
-From this package: `npm ci`, `npm test`, `npm pack --dry-run`. See the repository's release guide for first publication and subsequent OIDC releases.
+From this package: `npm ci`, `npm test`, `npm run test:package`. Live integration tests are opt-in and may consume credits; see the repository integration guide.
