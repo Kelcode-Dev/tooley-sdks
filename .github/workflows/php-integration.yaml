@@ -1,0 +1,46 @@
+name: PHP production integration
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Integration checks (consume test wallet credits)
+        required: true
+        default: all
+        type: choice
+        options: [all, smoke, positive, negative, edge, cancel]
+permissions:
+  contents: read
+concurrency:
+  group: tooley-production-integration
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: '8.3'
+          extensions: curl, mbstring, dom, xml, xmlwriter, zip
+          coverage: none
+          tools: composer:2.11.3
+        env:
+          fail-fast: true
+      - run: composer install --no-dev --no-interaction --no-progress --no-plugins --no-scripts
+      - run: composer check-platform-reqs --no-dev
+      - name: Run production integration checks
+        env:
+          MODE: ${{ inputs.mode }}
+          TOOLEY_API_URL: https://api.tooley.work
+          TOOLEY_ALLOW_PRODUCTION: '1'
+          TOOLEY_API_TOKEN: ${{ secrets.TOOLEY_API_TOKEN }}
+          TOOLEY_SECONDARY_API_TOKEN: ${{ secrets.TOOLEY_SECONDARY_API_TOKEN }}
+          TOOLEY_EMPTY_API_TOKEN: ${{ secrets.TOOLEY_EMPTY_API_TOKEN }}
+        run: php -d display_errors=0 -d log_errors=0 -d zend.exception_ignore_args=1 integration/test-integration.php "$MODE"

@@ -1,0 +1,56 @@
+{
+  "name": "kelcode/tooley",
+  "description": "Official PHP SDK for the Tooley commercial API",
+  "type": "library",
+  "license": "Apache-2.0",
+  "homepage": "https://tooley.work/docs/api",
+  "support": {
+    "issues": "https://github.com/Kelcode-Dev/tooley-sdks/issues",
+    "source": "https://github.com/Kelcode-Dev/tooley-sdks"
+  },
+  "require": {
+    "php": ">=8.3",
+    "ext-curl": "*",
+    "ext-json": "*",
+    "php-64bit": ">=8.3"
+  },
+  "require-dev": {
+    "ext-zip": "*",
+    "phpunit/phpunit": "^12.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "Kelcode\\Tooley\\": "src/"
+    }
+  },
+  "scripts": {
+    "generate": "@php scripts/generate-types.php",
+    "check:contract": "@php scripts/generate-types.php --check",
+    "test": [
+      "@check:contract",
+      "phpunit tests/ClientTest.php"
+    ],
+    "test:package": "@php scripts/test-package.php"
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true,
+    "platform": {
+      "php": "8.3.0",
+      "php-64bit": "8.3.0"
+    }
+  },
+  "archive": {
+    "exclude": [
+      "/.gitignore",
+      "/scripts",
+      "/tests",
+      "/integration",
+      "/composer.lock",
+      "/vendor",
+      "/dist",
+      "/.phpunit.cache",
+      "/.phpunit.result.cache"
+    ]
+  }
+}
