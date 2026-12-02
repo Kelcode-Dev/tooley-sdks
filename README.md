@@ -1,16 +1,35 @@
 # Tooley SDKs
 
-[![npm version](https://img.shields.io/npm/v/%40kelcode%2Ftooley)](https://www.npmjs.com/package/@kelcode/tooley)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
 
 Official software development kits for the [Tooley commercial API](https://tooley.work/docs/api). Tooley provides deterministic file, document, image and data processing through a prepaid API.
 
-| SDK | Package | Status |
-|---|---|---|
-| JavaScript / TypeScript (Node.js) | [`@kelcode/tooley`](https://www.npmjs.com/package/@kelcode/tooley) | Published |
+## Official SDKs
 
-Install the JavaScript SDK with `npm install @kelcode/tooley`.
+| SDK | Package | Version | Monthly downloads | CI |
+|---|---|---|---|---|
+| [JavaScript / TypeScript](packages/js/README.md) (Node.js 22+) | [`@kelcode/tooley`](https://www.npmjs.com/package/@kelcode/tooley) | [![npm version](https://img.shields.io/npm/v/%40kelcode%2Ftooley?logo=npm)](https://www.npmjs.com/package/@kelcode/tooley) | [![npm monthly downloads](https://img.shields.io/npm/dm/%40kelcode%2Ftooley)](https://www.npmjs.com/package/@kelcode/tooley) | [![JavaScript CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/js-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/js-ci.yaml) |
+| [Python](packages/python/README.md) (3.11+) | [`kelcode-tooley`](https://pypi.org/project/kelcode-tooley/) | [![PyPI version](https://img.shields.io/pypi/v/kelcode-tooley?logo=pypi)](https://pypi.org/project/kelcode-tooley/) | [![PyPI monthly downloads](https://img.shields.io/pypi/dm/kelcode-tooley)](https://pypi.org/project/kelcode-tooley/) | [![Python CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/python-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/python-ci.yaml) |
 
-See the [JavaScript SDK README](packages/js/README.md) for usage. The [API contract](contracts/openapi.json) is the commercial OpenAPI 3.1 snapshot (API v1.3.0).
+### Installation
+
+**JavaScript / TypeScript**
+
+```sh
+npm install @kelcode/tooley
+```
+
+**Python**
+
+```sh
+pip install kelcode-tooley
+```
+
+See the respective SDK README for usage, and [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) for release notes.
+
+## Shared API contract
+
+The [API contract](contracts/openapi.json) is the commercial OpenAPI 3.1 snapshot (API v1.3.0).
 
 The platform itself is not part of this repository. Each SDK has independent versions; new tools are discovered dynamically rather than compiled into SDK releases.
 
