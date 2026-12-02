@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Update the README to reflect public npm availability
+- Clarify the initial release history; no SDK runtime or API contract changes
+
 ## 0.1.0 (2026-12-02)
 
 - Initial public release for the Tooley commercial API v1.3.0
