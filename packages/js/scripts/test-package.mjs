@@ -3,10 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const tsc = require.resolve('typescript/bin/tsc');
 const dir = mkdtempSync(join(tmpdir(), 'tooley-package-'));
 // npm_execpath is provided by npm run and avoids shell execution on Windows.
 const npm = (args, cwd = process.cwd()) => execFileSync(process.execPath,
@@ -41,7 +38,19 @@ try {
       void job; void balance;
     `);
   }
-  execFileSync(process.execPath, [tsc, '--noEmit', '--strict', '--module', 'NodeNext', '--target', 'ES2022', '--lib', 'ES2022,DOM,DOM.Iterable', 'consumer.mts', 'consumer.cts'], {cwd: dir, stdio: 'inherit'});
+  // Use the installed compiler's public npm CLI, not an internal package subpath.
+  // An explicit project isolates consumer checks from the SDK's own tsconfig.
+  const config = join(dir, 'tsconfig.json');
+  writeFileSync(config, JSON.stringify({
+    compilerOptions: {
+      noEmit: true, strict: true, module: 'NodeNext', target: 'ES2022',
+      lib: ['ES2022', 'DOM', 'DOM.Iterable']
+    },
+    files: ['consumer.mts', 'consumer.cts']
+  }));
+  execFileSync(process.execPath,
+    [process.env.npm_execpath, 'run', 'test:consumer', '--', '--project', config],
+    {cwd: process.cwd(), stdio: 'inherit'});
   console.log('Packed SDK: file allowlist, ESM, CommonJS and TypeScript consumers passed');
 } finally {
   rmSync(dir, {recursive: true, force: true});
