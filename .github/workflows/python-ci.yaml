@@ -1,16 +1,8 @@
 name: Python CI
 on:
   pull_request:
-    paths:
-      - 'packages/python/**'
-      - 'contracts/**'
-      - '.github/workflows/python-ci.yaml'
   push:
     branches: [main]
-    paths:
-      - 'packages/python/**'
-      - 'contracts/**'
-      - '.github/workflows/python-ci.yaml'
 permissions:
   contents: read
 jobs:
@@ -52,3 +44,24 @@ jobs:
       - run: python -m build
       - run: python -m twine check --strict dist/*
       - run: python scripts/test_package.py
+  required:
+    name: python-ci-required
+    if: ${{ always() }}
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require all prerequisite jobs to succeed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
+        run: |
+          if [ "$TEST_RESULT" != success ]; then
+            echo "::error::test did not succeed ($TEST_RESULT)"
+            exit 1
+          fi
+          if [ "$PACKAGE_RESULT" != success ]; then
+            echo "::error::package did not succeed ($PACKAGE_RESULT)"
+            exit 1
+          fi
