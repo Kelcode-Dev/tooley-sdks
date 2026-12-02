@@ -2,6 +2,16 @@
 
 Keep changes scoped to the relevant SDK and use its package-local commands. Add tests for behaviour changes, especially retries, authentication and file transfer. Never commit credentials, customer data or generated distribution artefacts. Submit a pull request with the motivation, tests and compatibility implications.
 
+## Dev Container (recommended)
+
+Install Docker and the [VS Code Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers). Open the repository and select **Dev Containers: Reopen in Container** from the command palette. On WSL, keep the checkout in the Linux filesystem.
+
+The container provides Debian 13, Node.js 24, Python 3.13, PHP 8.5 with the development extensions, Composer 2.11.3, Go 1.27, Git, GitHub CLI and OpenSSL. Dependency installation runs as a non-root user after creation. The Python environment is kept under the container user's home; the JavaScript and PHP dependencies remain package-local. Rebuild after changes to the Dockerfile, or rerun `bash .devcontainer/post-create.sh` to refresh dependencies. Run `bash .devcontainer/check.sh` for the local contract, unit and consumer checks.
+
+Runtime image tags pin version lines (Composer pins its release), not immutable digests; Debian packages and Python dependency resolution can also change on rebuild. CI remains authoritative for the full supported runtime matrix. No privileged mode, Docker socket, publishing credentials or production wallet secrets are configured. VS Code may forward Git credentials and the SSH agent from the host by default; only open trusted checkouts, and do not run untrusted changes with forwarded credentials. The container shares the working tree with the host, so installed dependencies and generated files can persist there. Home-directory caches are retained until the container is removed or rebuilt; no shared named cache volumes are configured.
+
+The optional Dev Container CI workflow builds the image and exercises the bootstrap and offline checks without production credentials. It is not a required branch-protection check because it uses path filters.
+
 ## JavaScript / TypeScript
 
 Node.js 22 or later. From `packages/js`:
