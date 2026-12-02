@@ -1,0 +1,63 @@
+name: JavaScript production integration
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Integration checks (consume test wallet credits)
+        required: true
+        default: all
+        type: choice
+        options: [all, smoke, positive, negative, edge, cancel]
+permissions:
+  contents: read
+concurrency:
+  group: tooley-production-integration
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check:contract
+      - run: npm run build
+      - name: Run production integration checks
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          TOOLEY_API_URL: https://api.tooley.work
+          TOOLEY_ALLOW_PRODUCTION: '1'
+          TOOLEY_PUBLIC_TEST_LOGS: '1'
+          TOOLEY_API_TOKEN: ${{ secrets.TOOLEY_API_TOKEN }}
+          TOOLEY_SECONDARY_API_TOKEN: ${{ secrets.TOOLEY_SECONDARY_API_TOKEN }}
+          TOOLEY_EMPTY_API_TOKEN: ${{ secrets.TOOLEY_EMPTY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            all) modes=(smoke positive negative edge cancel) ;;
+            smoke|positive|negative|edge|cancel) modes=("$MODE") ;;
+            *) echo "::error::Unsupported test mode"; exit 1 ;;
+          esac
+          for mode in "${modes[@]}"; do
+            echo "::group::$mode"
+            status=0
+            npm run test:integration -- "$mode" || status=$?
+            echo "::endgroup::"
+            if [[ "$status" == 2 && "$mode" == cancel ]]; then
+              echo "::warning::Cancellation was inconclusive; no automatic retry. Run the cancel mode separately if needed."
+            fi
+            if [[ "$status" != 0 ]]; then
+              exit "$status"
+            fi
+          done
