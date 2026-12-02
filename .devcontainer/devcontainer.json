@@ -24,7 +24,6 @@
       ],
       "settings": {
         "python.defaultInterpreterPath": "/home/vscode/.venvs/tooley/bin/python",
-        "typescript.tsdk": "packages/js/node_modules/typescript/lib",
         "editor.tabSize": 2
       }
     }
