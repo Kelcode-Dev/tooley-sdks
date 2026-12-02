@@ -1,6 +1,6 @@
 # @kelcode/tooley
 
-Official server-side Node.js SDK for Tooley's commercial API. Supports Node.js 22 and later, JavaScript ESM and CommonJS, and TypeScript declarations. No runtime dependencies. Initial release candidate; registry installation is available only after publication.
+Official server-side Node.js SDK for Tooley's commercial API. Supports Node.js 22 and later, JavaScript ESM and CommonJS, and TypeScript declarations. No runtime dependencies. Available on [npm](https://www.npmjs.com/package/@kelcode/tooley).
 
 ```sh
 npm install @kelcode/tooley
