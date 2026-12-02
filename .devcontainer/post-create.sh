@@ -16,4 +16,4 @@ venv="$HOME/.venvs/tooley"
 (cd "$root/packages/js" && npm ci --ignore-scripts)
 (cd "$root/packages/php" && composer install --no-interaction --no-progress --no-plugins --no-scripts)
 
-echo "Development dependencies installed. Run bash .devcontainer/check.sh for offline checks."
+echo "Development dependencies installed. Run bash .devcontainer/check.sh for non-production checks."
