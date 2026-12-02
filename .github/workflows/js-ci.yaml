@@ -26,3 +26,19 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run test:package
+  required:
+    name: javascript-ci-required
+    if: ${{ always() }}
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require all prerequisite jobs to succeed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          if [ "$TEST_RESULT" != success ]; then
+            echo "::error::test did not succeed ($TEST_RESULT)"
+            exit 1
+          fi
