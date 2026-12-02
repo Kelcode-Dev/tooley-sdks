@@ -1,0 +1,32 @@
+{
+  "name": "Tooley SDKs",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "remoteUser": "vscode",
+  "containerUser": "vscode",
+  "updateRemoteUserUID": true,
+  "init": true,
+  "overrideCommand": true,
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.venvs/tooley/bin:${containerEnv:PATH}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "bmewburn.vscode-intelephense-client",
+        "golang.Go",
+        "redhat.vscode-yaml"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/home/vscode/.venvs/tooley/bin/python",
+        "typescript.tsdk": "packages/js/node_modules/typescript/lib",
+        "editor.tabSize": 2
+      }
+    }
+  }
+}
