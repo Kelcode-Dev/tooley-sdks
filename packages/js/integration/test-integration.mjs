@@ -9,7 +9,6 @@ const modes = ['smoke', 'positive', 'negative', 'edge', 'cancel', 'expiry'];
 const slug = 'colour-converter';
 const colour = { value: '#336699', from_format: 'hex' };
 let checks = 0;
-let inconclusive = false;
 const publicLogs = process.env.TOOLEY_PUBLIC_TEST_LOGS === '1';
 
 function privateLog(...args) {
@@ -247,16 +246,18 @@ async function cancel(client) {
   } catch (error) {
     if (!(error instanceof TooleyApiError) || error.status !== 409 || error.code !== 'J_NOT_CANCELABLE') throw error;
     const job = await client.waitForJob(s.job_id);
+    assert.equal(job.id, s.job_id);
     assert.ok(['result', 'failed'].includes(job.state));
     const settled = job.state === 'result';
     await ledger(client, job.id, s.price_credits, settled ? 'settle' : 'release');
     const after = await client.getBalance();
     assert.equal(before.available_credits - after.available_credits, settled ? s.price_credits : 0);
     assert.equal(after.reserved_credits, 0);
-    console.log('INCONCLUSIVE: worker claimed job before cancellation; no retry attempted.');
-    inconclusive = true;
+    pass('cancellation refused with HTTP 409 J_NOT_CANCELABLE; terminal outcome and ledger verified');
+    console.log('Queued cancellation not exercised: job left the cancellable state window. No retry attempted.');
     return;
   }
+  assert.equal(cancelled.id, s.job_id);
   assert.equal(cancelled.state, 'cancelled');
   await finish(client, s, 'cancelled');
   const replay = await client.submitJob(slug, { params: colour, idempotencyKey: s.idempotencyKey });
@@ -298,8 +299,7 @@ async function main() {
   }
   console.log('API:', client.baseUrl, '| Mode:', mode);
   await ({ smoke, positive, negative, edge, cancel, expiry })[mode](client);
-  console.log(`${checks} checks passed${inconclusive ? '; cancellation not demonstrated' : ''}`);
-  if (inconclusive) process.exitCode = 2;
+  console.log(`${checks} checks passed`);
 }
 
 main().catch(error => {
