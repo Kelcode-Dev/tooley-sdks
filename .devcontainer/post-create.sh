@@ -9,7 +9,7 @@ fi
 
 # Keep the Python environment outside the bind mount: a host venv may be incompatible.
 venv="$HOME/.venvs/tooley"
-python3 -m venv "$venv"
+/usr/bin/python3 -m venv "$venv"
 "$venv/bin/python" -m pip install --disable-pip-version-check \
   -e "$root/packages/python" build==1.6.1 twine==7.0.0 pip-audit==2.10.1
 
