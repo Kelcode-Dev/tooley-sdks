@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 - Synchronous and asynchronous Python clients for commercial API 1.3.0
 - Generated typed wire responses, dynamic catalogue discovery, streamed downloads and caller-controlled idempotency
