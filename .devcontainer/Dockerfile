@@ -10,7 +10,7 @@ ARG USER_GID=1000
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       ca-certificates curl git gh gnupg openssh-client openssl unzip zip \
-      python3 python3-venv libstdc++6 libcurl4-openssl-dev libonig-dev \
+      python3 python3-venv procps libstdc++6 libatomic1 libcurl4-openssl-dev libonig-dev \
       libxml2-dev libzip-dev \
     && for extension in curl mbstring dom xml xmlwriter zip; do \
       if ! php -r "exit(extension_loaded('$extension') ? 0 : 1);"; then \
