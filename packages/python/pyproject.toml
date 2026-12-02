@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=82,<85"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kelcode-tooley"
+version = "0.1.0"
+description = "Official Python SDK for the Tooley commercial API"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["httpx>=0.28.1,<0.30"]
+classifiers = ["Programming Language :: Python :: 3", "Typing :: Typed"]
+
+[project.urls]
+Homepage = "https://tooley.work/docs/api"
+Repository = "https://github.com/Kelcode-Dev/tooley-sdks"
+Issues = "https://github.com/Kelcode-Dev/tooley-sdks/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tooley = ["py.typed"]

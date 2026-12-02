@@ -1,0 +1,7 @@
+# Live integration tests
+
+Maintainer-only, opt-in tests against a trusted API origin. From `packages/python` install the SDK, then set `TOOLEY_API_URL`, `TOOLEY_API_TOKEN`, `TOOLEY_SECONDARY_API_TOKEN` and `TOOLEY_EMPTY_API_TOKEN` using secret management. Production requires `TOOLEY_ALLOW_PRODUCTION=1`. Use three distinct dedicated test wallets (two funded, one empty), with zero outstanding reservations and no concurrent use. Never use customer wallets.
+
+`python integration/test_integration.py all` runs catalogue/authentication, positive JSON and multipart, negative/refusal, wallet isolation, cancellation and an asynchronous read-only smoke test. Individual modes: `smoke`, `positive`, `negative`, `edge`, `cancel`, `async-smoke`. Successful queued cancellation and a verified 409 refusal are both valid. Charges depend on current tariffs and outcomes; approximately 14–16 credits for the full run at the observed JavaScript test tariffs. No automatic chargeable retries. Expiry coverage remains in the JavaScript suite for now.
+
+The manual GitHub workflow is restricted to `main` in the official repository and uses the same concurrency group as the JavaScript integration workflow. Do not concurrently use these wallets outside CI. Logs suppress job IDs, submission keys and response bodies. For private local investigation only, set `TOOLEY_PRIVATE_TEST_LOGS=1` to print submission keys and identifiers; do not enable this in public CI. A chargeable operation may have succeeded even if the test subsequently fails; investigate rather than automatically retrying.

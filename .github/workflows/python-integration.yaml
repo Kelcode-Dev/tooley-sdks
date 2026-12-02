@@ -1,0 +1,40 @@
+name: Python production integration
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Integration checks (consume test wallet credits)
+        required: true
+        default: all
+        type: choice
+        options: [all, smoke, positive, negative, edge, cancel, async-smoke]
+permissions:
+  contents: read
+concurrency:
+  group: tooley-production-integration
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install .
+      - name: Run production integration checks
+        env:
+          MODE: ${{ inputs.mode }}
+          TOOLEY_API_URL: https://api.tooley.work
+          TOOLEY_ALLOW_PRODUCTION: '1'
+          TOOLEY_API_TOKEN: ${{ secrets.TOOLEY_API_TOKEN }}
+          TOOLEY_SECONDARY_API_TOKEN: ${{ secrets.TOOLEY_SECONDARY_API_TOKEN }}
+          TOOLEY_EMPTY_API_TOKEN: ${{ secrets.TOOLEY_EMPTY_API_TOKEN }}
+        run: python integration/test_integration.py "$MODE"
