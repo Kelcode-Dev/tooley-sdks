@@ -1,0 +1,32 @@
+name: Announce published JavaScript releases
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Specific stable version (leave blank to reconcile all JavaScript tags)
+        required: false
+        type: string
+  schedule:
+    - cron: '17 8 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: js-github-release-reconciliation
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reconcile published versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: bash scripts/reconcile-js-releases.sh
