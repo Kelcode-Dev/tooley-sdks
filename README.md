@@ -1,10 +1,14 @@
 # Tooley SDKs
 
+[![npm version](https://img.shields.io/npm/v/%40kelcode%2Ftooley)](https://www.npmjs.com/package/@kelcode/tooley)
+
 Official software development kits for the [Tooley commercial API](https://tooley.work/docs/api). Tooley provides deterministic file, document, image and data processing through a prepaid API.
 
 | SDK | Package | Status |
 |---|---|---|
-| JavaScript / TypeScript (Node.js) | `@kelcode/tooley` | Initial release candidate |
+| JavaScript / TypeScript (Node.js) | [`@kelcode/tooley`](https://www.npmjs.com/package/@kelcode/tooley) | Published |
+
+Install the JavaScript SDK with `npm install @kelcode/tooley`.
 
 See the [JavaScript SDK README](packages/js/README.md) for usage. The [API contract](contracts/openapi.json) is the commercial OpenAPI 3.1 snapshot (API v1.3.0).
 
