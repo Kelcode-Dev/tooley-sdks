@@ -1,7 +1,7 @@
 name: Stage JavaScript release
 on:
   push:
-    tags: ['js/v*']
+    tags: ['js/v*', '!js/v0.1.0']
 permissions:
   contents: read
 concurrency:
