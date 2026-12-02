@@ -54,9 +54,6 @@ jobs:
             status=0
             npm run test:integration -- "$mode" || status=$?
             echo "::endgroup::"
-            if [[ "$status" == 2 && "$mode" == cancel ]]; then
-              echo "::warning::Cancellation was inconclusive; no automatic retry. Run the cancel mode separately if needed."
-            fi
             if [[ "$status" != 0 ]]; then
               exit "$status"
             fi
