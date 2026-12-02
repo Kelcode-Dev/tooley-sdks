@@ -10,6 +10,11 @@ const slug = 'colour-converter';
 const colour = { value: '#336699', from_format: 'hex' };
 let checks = 0;
 let inconclusive = false;
+const publicLogs = process.env.TOOLEY_PUBLIC_TEST_LOGS === '1';
+
+function privateLog(...args) {
+  if (!publicLogs) console.log(...args);
+}
 
 class ConfigurationError extends Error {}
 function requireConfig(condition, message) {
@@ -57,10 +62,10 @@ async function ledger(client, id, price, outcome) {
 
 async function submit(client, tool = slug, params = colour, files) {
   const idempotencyKey = randomUUID();
-  console.log('Submission key:', idempotencyKey);
+  privateLog('Submission key:', idempotencyKey);
   const result = await client.submitJob(tool, { params, files, idempotencyKey });
   assert.equal(result.deduplicated, false);
-  console.log('Job ID:', result.job_id);
+  privateLog('Job ID:', result.job_id);
   return { ...result, idempotencyKey };
 }
 
@@ -106,13 +111,13 @@ async function positive(client) {
   assert.equal(result.result.metadata.hex, '#336699');
   pass('parameter-only execution, deduplication and exact settlement');
   const key = randomUUID();
-  console.log('ZIP submission key:', key);
+  privateLog('ZIP submission key:', key);
   const job = await client.run(zip.id, {
     idempotencyKey: key,
     params: {},
     files: [{ filename: 'hello.txt', data: new Blob(['Hello from the Tooley SDK!\n'], { type: 'text/plain' }) }]
   });
-  console.log('ZIP job ID:', job.id);
+  privateLog('ZIP job ID:', job.id);
   assert.equal(job.state, 'result');
   await ledger(client, job.id, zip.credits, 'settle');
   const { outputs } = await client.listOutputs(job.id);
@@ -173,6 +178,14 @@ async function edge(client) {
   const empty = makeClient(process.env.TOOLEY_EMPTY_API_TOKEN);
   const ownerBefore = await quietWallet(client);
   const emptyBefore = await quietWallet(empty);
+  const secondary = process.env.TOOLEY_SECONDARY_API_TOKEN ? makeClient(process.env.TOOLEY_SECONDARY_API_TOKEN) : empty;
+  const secondaryBefore = secondary === empty ? emptyBefore : await quietWallet(secondary);
+  const secondaryLedgerBefore = secondary === empty ? null : await secondary.listTransactions(200);
+  if (secondary !== empty) {
+    assert.notEqual(secondaryBefore.wallet_id, ownerBefore.wallet_id, 'must be distinct wallets');
+    assert.notEqual(secondaryBefore.wallet_id, emptyBefore.wallet_id, 'must be distinct wallets');
+    assert.ok(secondaryBefore.available_credits > 0, 'secondary wallet must be funded');
+  }
   const tool = await client.getTool(slug);
   assert.notEqual(ownerBefore.wallet_id, emptyBefore.wallet_id, 'must be distinct wallets');
   assert.equal(emptyBefore.available_credits, 0, 'second wallet must be empty');
@@ -180,7 +193,7 @@ async function edge(client) {
   assert.ok(tool.retention.result_minutes > 0, 'test requires a positive output retention window');
   const ledgerBefore = await empty.listTransactions(200);
   const key = randomUUID();
-  console.log('Empty-wallet submission key:', key);
+  privateLog('Empty-wallet submission key:', key);
   const refusal = await expectError(() => empty.submitJob(slug, { params: colour, idempotencyKey: key }), 402);
   assert.equal(refusal.code, 'J_WALLET_INSUFFICIENT');
   sameBalance(emptyBefore, await empty.getBalance());
@@ -197,10 +210,10 @@ async function edge(client) {
   const observed = Date.now();
   const missing = randomUUID().replaceAll('-', '');
   for (const [name, operation] of [
-    ['poll', id => empty.getJob(id)],
-    ['output index', id => empty.listOutputs(id)],
-    ['output download', id => empty.downloadOutput(id, index)],
-    ['cancel', id => empty.cancelJob(id)]
+    ['poll', id => secondary.getJob(id)],
+    ['output index', id => secondary.listOutputs(id)],
+    ['output download', id => secondary.downloadOutput(id, index)],
+    ['cancel', id => secondary.cancelJob(id)]
   ]) {
     const unknown = await expectError(() => operation(missing), 404);
     const foreign = await expectError(() => operation(job.id), 404);
@@ -209,13 +222,18 @@ async function edge(client) {
   }
   sameBalance(emptyBefore, await empty.getBalance());
   assert.deepEqual(await empty.listTransactions(200), ledgerBefore);
+  if (secondary !== empty) {
+    sameBalance(secondaryBefore, await secondary.getBalance());
+    assert.deepEqual(await secondary.listTransactions(200), secondaryLedgerBefore);
+  }
   const ownerAfter = await client.getBalance();
   assert.equal(ownerBefore.available_credits - ownerAfter.available_credits, tool.credits);
   assert.equal(ownerAfter.reserved_credits, 0);
-  pass('owner access and both wallets reconciled');
+  pass('owner access and all participating wallets reconciled');
   console.log('Retention minutes:', tool.retention.result_minutes);
   console.log('Run expiry check after:', new Date(observed + tool.retention.result_minutes * 60_000 + 15_000).toISOString());
-  console.log(`npm run test:integration -- expiry ${job.id} ${index}`);
+  privateLog(`npm run test:integration -- expiry ${job.id} ${index}`);
+  if (publicLogs) console.log('Expiry follow-up requires a private local edge run.');
 }
 
 async function cancel(client) {
@@ -269,6 +287,15 @@ async function main() {
   if (origin === 'https://api.tooley.work') requireConfig(process.env.TOOLEY_ALLOW_PRODUCTION === '1', 'production requires TOOLEY_ALLOW_PRODUCTION=1');
   requireConfig(process.env.TOOLEY_API_TOKEN, 'TOOLEY_API_TOKEN required');
   const client = makeClient(process.env.TOOLEY_API_TOKEN);
+  if (publicLogs) {
+    requireConfig(process.env.TOOLEY_SECONDARY_API_TOKEN, 'TOOLEY_SECONDARY_API_TOKEN required');
+    requireConfig(process.env.TOOLEY_EMPTY_API_TOKEN, 'TOOLEY_EMPTY_API_TOKEN required');
+    const balances = await Promise.all([client, makeClient(process.env.TOOLEY_SECONDARY_API_TOKEN), makeClient(process.env.TOOLEY_EMPTY_API_TOKEN)].map(quietWallet));
+    assert.equal(new Set(balances.map(b => b.wallet_id)).size, 3, 'must be distinct wallets');
+    assert.ok(balances[0].available_credits > 0, 'insufficient test budget');
+    assert.ok(balances[1].available_credits > 0, 'secondary wallet must be funded');
+    assert.equal(balances[2].available_credits, 0, 'second wallet must be empty');
+  }
   console.log('API:', client.baseUrl, '| Mode:', mode);
   await ({ smoke, positive, negative, edge, cancel, expiry })[mode](client);
   console.log(`${checks} checks passed${inconclusive ? '; cancellation not demonstrated' : ''}`);
@@ -278,14 +305,15 @@ async function main() {
 main().catch(error => {
   // Avoid printing response bodies, tokens or assertion actual/expected values.
   if (error instanceof ConfigurationError) console.error(`FAIL: ${error.message}`);
-  else if (error instanceof TooleyApiError) console.error(`FAIL: ${error.name} HTTP ${error.status} ${error.code}`);
+  else if (error instanceof TooleyApiError) console.error(`FAIL: API HTTP ${error.status} ${publicLogs && !/^[A-Z][A-Z0-9_]{0,79}$/.test(error.code ?? '') ? 'unclassified' : error.code}`);
   else if (error instanceof assert.AssertionError) {
     // Assertion messages can include actual/expected data. Print only known safe preconditions.
-    const safe = ['second wallet must be empty', 'must be distinct wallets', 'dedicated wallet must have no outstanding reservations', 'insufficient test budget', 'need cover for success and deliberate failure', 'zip-create requires new parameters', 'test requires a positive output retention window', 'provide an existing successful job ID and output index'];
+    const safe = ['secondary wallet must be funded', 'second wallet must be empty', 'must be distinct wallets', 'dedicated wallet must have no outstanding reservations', 'insufficient test budget', 'need cover for success and deliberate failure', 'zip-create requires new parameters', 'test requires a positive output retention window', 'provide an existing successful job ID and output index'];
     console.error('FAIL:', safe.includes(error.message) ? error.message : 'assertion failed', error.stack?.split('\n').find(line => line.includes('test-integration.mjs:'))?.trim() ?? 'unknown location');
   }
+  else if (publicLogs) console.error('FAIL: unexpected integration error');
   else console.error('FAIL:', error.name, error.transportCode ?? '');
-  if (error.jobId) console.error('Job ID:', error.jobId);
-  if (error.idempotencyKey) console.error('Submission key:', error.idempotencyKey);
+  if (!publicLogs && error.jobId) console.error('Job ID:', error.jobId);
+  if (!publicLogs && error.idempotencyKey) console.error('Submission key:', error.idempotencyKey);
   process.exitCode = 1;
 });
