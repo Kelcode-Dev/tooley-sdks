@@ -30,5 +30,5 @@
     "test:integration": "node integration/test-integration.mjs",
     "prepack": "npm run check:contract && npm run build"
   },
-  "devDependencies": { "typescript": "5.8.3" }
+  "devDependencies": { "typescript": "7.0.2" }
 }
