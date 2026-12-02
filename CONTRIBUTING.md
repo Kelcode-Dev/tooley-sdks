@@ -10,7 +10,7 @@ The container provides Debian 13, Node.js 24, Python 3.13, PHP 8.5 with the deve
 
 Runtime image tags pin version lines (Composer pins its release), not immutable digests; Debian packages and Python dependency resolution can also change on rebuild. CI remains authoritative for the full supported runtime matrix. No privileged mode, Docker socket, publishing credentials or production wallet secrets are configured. VS Code may forward Git credentials and the SSH agent from the host by default; only open trusted checkouts, and do not run untrusted changes with forwarded credentials. The container shares the working tree with the host, so installed dependencies and generated files can persist there. Home-directory caches are retained until the container is removed or rebuilt; no shared named cache volumes are configured.
 
-The optional Dev Container CI workflow builds the image and exercises the bootstrap and offline checks without production credentials. It is not a required branch-protection check because it uses path filters.
+The optional Dev Container CI workflow builds the image and exercises the bootstrap and non-production checks without production credentials (package installation and isolated Python builds may contact public dependency registries). It is not a required branch-protection check because it uses path filters.
 
 ## JavaScript / TypeScript
 
