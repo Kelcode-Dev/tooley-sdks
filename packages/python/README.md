@@ -1,6 +1,12 @@
 # Tooley Python SDK
 
-Official Python SDK for Tooley's commercial API, Python 3.11 and later. Initial release candidate, not yet published. The client uses HTTPX for synchronous and asynchronous HTTPS requests; typed response dictionaries are generated from the shared OpenAPI contract, not a hardcoded tool catalogue.
+Official Python SDK for Tooley's commercial API, Python 3.11 and later. The client uses HTTPX for synchronous and asynchronous HTTPS requests; typed response dictionaries are generated from the shared OpenAPI contract, not a hardcoded tool catalogue.
+
+Install from PyPI:
+
+```sh
+pip install kelcode-tooley
+```
 
 ```python
 from tooley import TooleyClient
