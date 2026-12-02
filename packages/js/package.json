@@ -26,6 +26,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "npm run check:contract && npm run build && node --test tests/*.test.mjs",
     "test:package": "node scripts/test-package.mjs",
+    "test:consumer": "tsc",
     "test:integration": "node integration/test-integration.mjs",
     "prepack": "npm run check:contract && npm run build"
   },
