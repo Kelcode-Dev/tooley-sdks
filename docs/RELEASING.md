@@ -56,3 +56,34 @@ After the first successful mirror push, submit its public URL, `https://github.c
 Verify a clean installation with `composer require kelcode/tooley:X.Y.Z --no-plugins --no-scripts` and public catalogue discovery before updating the SDK table and product documentation. If the push succeeded but indexing or reconciliation failed, inspect the existing tag and package metadata; do not force-push or blindly retry a publication. For a defective published release, use a new patch version and communicate the issue. Remove the App installation or revoke its private key to stop future mirror writes.
 
 The publication path is intentionally different from npm and PyPI: a protected App credential authorises an immutable Git mirror release, and Packagist indexes that repository. The registry does not provide the same staged-publication or OIDC mechanism for public packages.
+
+## Go releases
+
+Go uses the module `github.com/Kelcode-Dev/tooley-sdks/packages/go`, with Go 1.26 or later and no third-party runtime dependencies. Stable module versions use signed annotated tags `packages/go/vX.Y.Z` (the module directory prefix is mandatory). This procedure supports v0 and v1; a future v2+ requires a deliberate semantic-import-versioning migration. See [Go module publishing](https://go.dev/doc/modules/publishing) and [multi-module source layout](https://go.dev/doc/modules/managing-source).
+
+The tag push is publication, not staging. There is no registry account, publication credential, distribution mirror or production environment. Restrict creation of `packages/go/v*` tags to authorised maintainers and separately prohibit updates and deletions without bypass. Verify signatures locally; the workflow checks annotation, version and main ancestry but does not independently validate GPG signatures.
+
+### Before pushing a tag
+
+1. Finalise the first Go changelog heading as exactly `## X.Y.Z`, review and merge the release preparation PR, and verify all required checks on the release commit.
+2. Run the [Go production integration](../packages/go/integration/README.md) on the intended main revision; use dedicated wallets and the shared integration concurrency group.
+3. Run [Go CI](../.github/workflows/go-ci.yaml) manually on main with `release_version` set to the intended version including its `v` prefix. This exercises Go 1.26 and 1.27, generated types, formatting, dependency checks, vet, race tests, govulncheck, synthetic tagged SHA-256 module consumption and finalised release metadata. Do not tag if any check fails.
+4. Pull the reviewed revision, ensure it is the tested main commit, create a signed annotated tag and verify the signature before pushing. Example for the initial release:
+
+~~~sh
+git switch main
+git pull --ff-only
+git tag -s packages/go/v0.1.0 -m "Go SDK v0.1.0"
+git tag -v packages/go/v0.1.0
+git push origin refs/tags/packages/go/v0.1.0
+~~~
+
+### After publication
+
+The tag-triggered Go CI repeats the runtime matrix and, in a separate read-only job, downloads the exact version through `https://proxy.golang.org` using a fresh module cache and the public `sum.golang.org` checksum database. It disables direct Git fallback, private-module exceptions and checksum bypass, compares the full module ZIP and go.mod against tracked tagged source, and exercises a clean installed-module consumer at Go 1.26. Local SHA-256 Git support does not establish compatibility with the public proxy; the first release must prove that separately.
+
+[Announce published Go releases](../.github/workflows/go-github-release.yaml) runs after successful tagged Go CI, manually on main or daily at 08:37 UTC. It independently requires a successful tag-specific Go CI run, an annotated tag on main, matching module identity and changelog, authenticated module and go.mod checksums, and exact public archive contents. It runs only the trusted main reconciliation script and does not execute downloaded or tagged SDK code. It creates a GitHub Release with installation instructions, contract/runtime versions and authenticated Go checksums. Existing releases and drafts are left unchanged; no tags are created or moved, no duplicate archives uploaded. The repository token has Actions read and Contents write permissions; there are no additional credentials. If the proxy is temporarily unavailable, rerun the failed tagged CI job and then reconcile manually with the version including its v prefix.
+
+If the public proxy rejects SHA-256 repository retrieval or the downloaded bytes differ, stop and investigate. Never move an existing tag or disable checksum verification to force acceptance. Any distribution-layout change requires a separately reviewed decision. A defective published version requires a new version rather than retagging.
+
+Finally verify a clean public consumer installation and live public catalogue discovery before updating the root SDK table, organisation profile and product documentation. Do not claim publication acceptance until the public proxy and checksum database checks pass.
