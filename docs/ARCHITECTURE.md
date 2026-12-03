@@ -6,10 +6,10 @@ Adding a tool does not change the SDKs: tool input schemas, tariffs and retentio
 
 ## Language implementations
 
-| | JavaScript / TypeScript | Python | PHP | Go (unpublished) |
+| | JavaScript / TypeScript | Python | PHP | Go |
 |---|---|---|---|---|
 | Package directory | [packages/js](../packages/js) | [packages/python](../packages/python) | [packages/php](../packages/php) | [packages/go](../packages/go) |
-| Distribution | [@kelcode/tooley](https://www.npmjs.com/package/@kelcode/tooley) | [kelcode-tooley](https://pypi.org/project/kelcode-tooley/) | [kelcode/tooley](https://packagist.org/packages/kelcode/tooley) | Planned `github.com/Kelcode-Dev/tooley-sdks/packages/go` |
+| Distribution | [@kelcode/tooley](https://www.npmjs.com/package/@kelcode/tooley) | [kelcode-tooley](https://pypi.org/project/kelcode-tooley/) | [kelcode/tooley](https://packagist.org/packages/kelcode/tooley) | [Go module](https://pkg.go.dev/github.com/Kelcode-Dev/tooley-sdks/packages/go) |
 | Runtime | Node.js 22+ | Python 3.11+ | 64-bit PHP 8.3+ | Go 1.26+ |
 | Transport | Native Fetch API | HTTPX | Native cURL | Native net/http |
 | Client interface | Asynchronous | Synchronous and asynchronous | Synchronous | Context-aware, concurrent-safe client |
@@ -22,7 +22,7 @@ The Python SDK provides `TooleyClient` and `AsyncTooleyClient` through the `tool
 
 The PHP SDK provides a synchronous `Kelcode\Tooley\TooleyClient` using native cURL and PSR-4 autoloading, with no framework dependency. Repeated file parts are encoded using a disk-backed temporary stream; binary downloads are received into a temporary file and exposed as chunks. Temporary files are automatically cleaned up; callers must provide sufficient private temporary space and control final output destinations. The official Packagist package is distributed through the release-only `tooley-php` mirror.
 
-The Go SDK uses standard-library `net/http`, generated wire structs and explicit caller contexts. Its default transport uses fresh HTTP/1.1 connections, disables redirects and environment proxies, and avoids automatic request replays. Multipart uploads spool to private temporary storage; downloads are caller-owned response streams. The Go module is an unpublished release candidate pending CI and production integration acceptance.
+The Go SDK uses standard-library `net/http`, generated wire structs and explicit caller contexts. Its default transport uses fresh HTTP/1.1 connections, disables redirects and environment proxies, and avoids automatic request replays. Multipart uploads spool to private temporary storage; downloads are caller-owned response streams. The Go module is published through signed subdirectory release tags; public proxy and checksum database verification check the exact tagged module.
 
 ## Shared responsibilities and trust boundaries
 
@@ -45,6 +45,8 @@ Each SDK has its own CI and package validation:
 - PHP checks generated array shapes, mocked HTTP behaviour, loopback HTTPS/cURL wire compatibility and Composer archive and consumer installation
 - Go checks generated wire structs, mocked and real TLS transport behaviour, race detection, vet and a tagged module archive and clean consumer from an isolated SHA-256 Git repository
 - All perform dependency auditing as part of CI; separate opt-in live integration suites validate API compatibility using dedicated test wallets
+
+The four mandatory SDK CI workflows use a common Git-based change detector. Only affected SDKs run their expensive matrices for ordinary pull requests and main pushes, while shared or unknown changes select all SDKs. Documentation-only changes outside packages can skip every SDK matrix. Each stable aggregate check requires successful routing and explicitly checks the expected job results. Uncertain comparisons, manual dispatch and applicable tag events run full suites.
 
 Production integration workflows share a concurrency group to prevent overlapping use of those wallets. See [CONTRIBUTING.md](../CONTRIBUTING.md) for local checks.
 
