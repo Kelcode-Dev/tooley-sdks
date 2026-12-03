@@ -3,7 +3,13 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['packages/go/v*']
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: Optional pre-tag release version including v (main only)
+        required: false
+        type: string
 permissions:
   contents: read
 env:
@@ -30,6 +36,14 @@ jobs:
           cache: false
           check-latest: true
       - run: python3 scripts/generate_types.py --check
+      - name: Validate release tooling and finalised metadata
+        run: |
+          python3 -m py_compile ../../scripts/reconcile-go-releases.py
+          version="$(sed -n 's/^## \([01]\.[0-9]\+\.[0-9]\+\)$/v\1/p' CHANGELOG.md | head -n 1)"
+          heading="$(grep -m 1 '^## ' CHANGELOG.md)"
+          if [ -n "$version" ] && [ "$heading" = "## ${version#v}" ]; then
+            python3 ../../scripts/reconcile-go-releases.py preflight --version "$version"
+          fi
       - name: Check formatting and absence of external modules
         run: |
           test -z "$(gofmt -l .)"
@@ -42,6 +56,35 @@ jobs:
           GOTELEMETRY: off
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - run: python3 scripts/test_package.py
+  preflight:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_version != ''
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: python3 scripts/reconcile-go-releases.py preflight --version "$RELEASE_VERSION"
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/go/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
+      - name: Verify published module and clean consumer
+        run: python3 scripts/reconcile-go-releases.py verify
   required:
     name: go-ci-required
     if: ${{ always() }}
