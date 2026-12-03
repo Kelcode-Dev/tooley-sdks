@@ -1,0 +1,113 @@
+name: Publish PHP distribution
+on:
+  pull_request:
+    paths:
+      - 'packages/php/**'
+      - 'contracts/**'
+      - 'scripts/php-distribution.py'
+      - 'scripts/reconcile-php-releases.py'
+      - '.github/workflows/php-release.yaml'
+      - '.github/workflows/php-github-release.yaml'
+  push:
+    tags: ['php/v*']
+permissions:
+  contents: read
+concurrency:
+  group: php-distribution-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Kelcode-Dev/tooley-sdks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: '8.3'
+          extensions: curl, mbstring, dom, xml, xmlwriter, zip
+          coverage: none
+          tools: composer:2.11.3
+        env:
+          fail-fast: true
+      - name: Validate PHP package
+        working-directory: packages/php
+        run: |
+          composer install --no-interaction --no-progress --no-plugins --no-scripts
+          composer validate --strict
+          composer check-platform-reqs
+          composer audit
+          composer test
+          bash scripts/test-transport.sh
+          composer test:package
+      - name: Export release-only source
+        run: |
+          args=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then args+=(--release); fi
+          python3 scripts/php-distribution.py prepare mirror-bundle/distribution.json "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: php-distribution
+          path: mirror-bundle/distribution.json
+          if-no-files-found: error
+          retention-days: 7
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: php-distribution
+          path: mirror-bundle
+          digest-mismatch: error
+      - name: Exercise mirror transfer without credentials
+        run: |
+          args=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then args+=(--release); fi
+          python3 scripts/php-distribution.py self-test mirror-bundle/distribution.json "${args[@]}"
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/php/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [build, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: php-production
+    concurrency:
+      group: php-distribution-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: php-distribution
+          path: mirror-bundle
+          digest-mismatch: error
+      - name: Validate transfer before minting credentials
+        run: |
+          python3 scripts/php-distribution.py prepare expected.json --release
+          cmp expected.json mirror-bundle/distribution.json
+      - name: Mint repository-scoped installation token
+        id: mirror-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PHP_MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PHP_MIRROR_APP_PRIVATE_KEY }}
+          owner: Kelcode-Dev
+          repositories: tooley-php
+          permission-contents: write
+      - name: Advance mirror and create version tag
+        env:
+          GH_TOKEN: ${{ steps.mirror-token.outputs.token }}
+        run: python3 scripts/php-distribution.py publish mirror-bundle/distribution.json
