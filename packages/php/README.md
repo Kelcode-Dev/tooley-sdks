@@ -1,6 +1,12 @@
 # Tooley PHP SDK
 
-Official synchronous PHP SDK for Tooley's commercial API. Initial release candidate, not yet published. Requires 64-bit PHP 8.3 or later and the cURL and JSON extensions. No third-party Composer runtime dependencies; framework-neutral PSR-4 autoloading under `Kelcode\Tooley`.
+Official synchronous PHP SDK for Tooley's commercial API. Requires 64-bit PHP 8.3 or later and the cURL and JSON extensions. No third-party Composer runtime dependencies; framework-neutral PSR-4 autoloading under `Kelcode\Tooley`.
+
+Install a published stable release from Packagist:
+
+```sh
+composer require kelcode/tooley
+```
 
 ```php
 use Kelcode\Tooley\TooleyClient;
@@ -23,7 +29,9 @@ Use the live catalogue to discover parameters, accepted file counts, limits and 
 
 `TooleyApiError` provides `status`, `errorCode` and optional `retryAfter` (seconds). The exception message is deliberately generic, not the raw server response. Transport, protocol and timeout errors use fixed messages. Do not log exceptions with recovery properties, request data, response data, retrieval secrets or credentials. Types are generated PHPStan-compatible array-shape annotations, not full runtime schema validation. The API remains authoritative for money, tools and retention. Checkout acknowledgement must be supplied exactly as shown on the website; the SDK never invents it.
 
-## Development
+## Development and security
+
+The [authoritative source repository](https://github.com/Kelcode-Dev/tooley-sdks) contains the tests, generators and integration tooling. The distribution repository mirrors validated release files only. Submit contributions and issues to the source repository; follow its [security reporting policy](https://github.com/Kelcode-Dev/tooley-sdks/blob/main/SECURITY.md) for vulnerabilities.
 
 From `packages/php` (Composer, PHPUnit extensions, ZipArchive, Python 3 and OpenSSL are required for development checks):
 
@@ -36,4 +44,4 @@ bash scripts/test-transport.sh
 composer test:package
 ```
 
-Commit `composer.lock` after the first successful dependency resolution. The manifest selects PHP 8.3 as the dependency-resolution platform so the same development lockfile can be tested on the complete runtime matrix. `composer generate` regenerates the wire type annotations from the shared contract. The native transport test runs against a loopback TLS fixture using an ephemeral test certificate. `php tests/run.php` executes the same mock scenarios without Composer for local diagnosis; it does not replace the PHPUnit, native transport or consumer packaging gates. Production integration is [separate and opt-in](integration/README.md).
+Commit `composer.lock` after the first successful dependency resolution. The manifest selects PHP 8.3 as the dependency-resolution platform so the same development lockfile can be tested on the complete runtime matrix. `composer generate` regenerates the wire type annotations from the shared contract. The native transport test runs against a loopback TLS fixture using an ephemeral test certificate. `php tests/run.php` executes the same mock scenarios without Composer for local diagnosis; it does not replace the PHPUnit, native transport or consumer packaging gates. Production integration is [separate and opt-in](https://github.com/Kelcode-Dev/tooley-sdks/blob/main/packages/php/integration/README.md).
