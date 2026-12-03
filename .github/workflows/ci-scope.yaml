@@ -1,0 +1,31 @@
+name: SDK change detection
+on:
+  workflow_call:
+    inputs:
+      language:
+        required: true
+        type: string
+    outputs:
+      run_tests:
+        description: Whether this SDK requires its full CI suite
+        value: ${{ jobs.detect.outputs.run_tests }}
+permissions:
+  contents: read
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_tests: ${{ steps.scope.outputs.run_tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify routing policy
+        run: python3 scripts/test_ci_scope.py
+      - name: Determine required SDK tests
+        id: scope
+        env:
+          SDK_LANGUAGE: ${{ inputs.language }}
+        run: python3 scripts/ci_scope.py "$SDK_LANGUAGE"
