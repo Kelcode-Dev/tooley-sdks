@@ -6,21 +6,23 @@ Adding a tool does not change the SDKs: tool input schemas, tariffs and retentio
 
 ## Language implementations
 
-| | JavaScript / TypeScript | Python | PHP (unpublished) |
-|---|---|---|---|
-| Package directory | [packages/js](../packages/js) | [packages/python](../packages/python) | [packages/php](../packages/php) |
-| Distribution | [@kelcode/tooley](https://www.npmjs.com/package/@kelcode/tooley) | [kelcode-tooley](https://pypi.org/project/kelcode-tooley/) | Planned `kelcode/tooley` |
-| Runtime | Node.js 22+ | Python 3.11+ | 64-bit PHP 8.3+ |
-| Transport | Native Fetch API | HTTPX | Native cURL |
-| Client interface | Asynchronous | Synchronous and asynchronous | Synchronous |
-| Direct runtime dependencies | None | HTTPX | PHP cURL and JSON extensions; no Composer runtime packages |
-| Generated types | TypeScript declarations | TypedDict definitions | PHPStan-compatible array shapes |
+| | JavaScript / TypeScript | Python | PHP | Go (unpublished) |
+|---|---|---|---|---|
+| Package directory | [packages/js](../packages/js) | [packages/python](../packages/python) | [packages/php](../packages/php) | [packages/go](../packages/go) |
+| Distribution | [@kelcode/tooley](https://www.npmjs.com/package/@kelcode/tooley) | [kelcode-tooley](https://pypi.org/project/kelcode-tooley/) | [kelcode/tooley](https://packagist.org/packages/kelcode/tooley) | Planned `github.com/Kelcode-Dev/tooley-sdks/packages/go` |
+| Runtime | Node.js 22+ | Python 3.11+ | 64-bit PHP 8.3+ | Go 1.26+ |
+| Transport | Native Fetch API | HTTPX | Native cURL | Native net/http |
+| Client interface | Asynchronous | Synchronous and asynchronous | Synchronous | Context-aware, concurrent-safe client |
+| Direct runtime dependencies | None | HTTPX | PHP cURL and JSON extensions; no Composer runtime packages | None |
+| Generated types | TypeScript declarations | TypedDict definitions | PHPStan-compatible array shapes | Go structs |
 
 The JavaScript SDK uses TypeScript for compilation and provides ESM and CommonJS entry points. ESM re-exports the CommonJS implementation, avoiding separate client class identities.
 
 The Python SDK provides `TooleyClient` and `AsyncTooleyClient` through the `tooley` import namespace. Both expose the same operations using idiomatic snake_case methods and support context-managed client lifetimes and streamed downloads. The package includes a `py.typed` marker and is distributed as a pure Python wheel and source distribution.
 
-The PHP SDK provides a synchronous `Kelcode\Tooley\TooleyClient` using native cURL and PSR-4 autoloading, with no framework dependency. Repeated file parts are encoded using a disk-backed temporary stream; binary downloads are received into a temporary file and exposed as chunks. Temporary files are automatically cleaned up; callers must provide sufficient private temporary space and control final output destinations. The PHP release mirror and Packagist registration are deferred until implementation acceptance.
+The PHP SDK provides a synchronous `Kelcode\Tooley\TooleyClient` using native cURL and PSR-4 autoloading, with no framework dependency. Repeated file parts are encoded using a disk-backed temporary stream; binary downloads are received into a temporary file and exposed as chunks. Temporary files are automatically cleaned up; callers must provide sufficient private temporary space and control final output destinations. The official Packagist package is distributed through the release-only `tooley-php` mirror.
+
+The Go SDK uses standard-library `net/http`, generated wire structs and explicit caller contexts. Its default transport uses fresh HTTP/1.1 connections, disables redirects and environment proxies, and avoids automatic request replays. Multipart uploads spool to private temporary storage; downloads are caller-owned response streams. The Go module is an unpublished release candidate pending CI and production integration acceptance.
 
 ## Shared responsibilities and trust boundaries
 
@@ -41,6 +43,7 @@ Each SDK has its own CI and package validation:
 - JavaScript checks generated types, compilation, mocked HTTP behaviour and packed-package ESM, CommonJS and TypeScript consumer imports
 - Python checks generated types, synchronous and asynchronous mocked HTTP behaviour, dependency consistency, wheel and source distribution contents and installed-wheel behaviour
 - PHP checks generated array shapes, mocked HTTP behaviour, loopback HTTPS/cURL wire compatibility and Composer archive and consumer installation
+- Go checks generated wire structs, mocked and real TLS transport behaviour, race detection, vet and a tagged module archive and clean consumer from an isolated SHA-256 Git repository
 - All perform dependency auditing as part of CI; separate opt-in live integration suites validate API compatibility using dedicated test wallets
 
 Production integration workflows share a concurrency group to prevent overlapping use of those wallets. See [CONTRIBUTING.md](../CONTRIBUTING.md) for local checks.

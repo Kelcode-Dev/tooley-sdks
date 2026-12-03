@@ -1,0 +1,56 @@
+name: Go CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.26.x', '1.27.x']
+    defaults:
+      run:
+        working-directory: packages/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+          check-latest: true
+      - run: python3 scripts/generate_types.py --check
+      - name: Check formatting and absence of external modules
+        run: |
+          test -z "$(gofmt -l .)"
+          test "$(go list -m all)" = 'github.com/Kelcode-Dev/tooley-sdks/packages/go'
+          test ! -e go.sum
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Scan reachable vulnerabilities
+        env:
+          GOTELEMETRY: off
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - run: python3 scripts/test_package.py
+  required:
+    name: go-ci-required
+    if: ${{ always() }}
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require successful Go checks
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: test "$RESULT" = success

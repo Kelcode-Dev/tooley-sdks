@@ -10,8 +10,9 @@ Official software development kits for the [Tooley commercial API](https://toole
 |---|---|---|---|---|
 | [JavaScript / TypeScript](packages/js/README.md) (Node.js 22+) | [`@kelcode/tooley`](https://www.npmjs.com/package/@kelcode/tooley) | [![npm version](https://img.shields.io/npm/v/%40kelcode%2Ftooley?logo=npm)](https://www.npmjs.com/package/@kelcode/tooley) | [![npm monthly downloads](https://img.shields.io/npm/dm/%40kelcode%2Ftooley)](https://www.npmjs.com/package/@kelcode/tooley) | [![JavaScript CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/js-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/js-ci.yaml) |
 | [Python](packages/python/README.md) (3.11+) | [`kelcode-tooley`](https://pypi.org/project/kelcode-tooley/) | [![PyPI version](https://img.shields.io/pypi/v/kelcode-tooley?logo=pypi)](https://pypi.org/project/kelcode-tooley/) | [![PyPI monthly downloads](https://img.shields.io/pypi/dm/kelcode-tooley)](https://pypi.org/project/kelcode-tooley/) | [![Python CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/python-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/python-ci.yaml) |
+| [PHP](packages/php/README.md) (64-bit PHP 8.3+) | [`kelcode/tooley`](https://packagist.org/packages/kelcode/tooley) | [![Packagist version](https://img.shields.io/packagist/v/kelcode/tooley?logo=packagist)](https://packagist.org/packages/kelcode/tooley) | [![Packagist monthly downloads](https://img.shields.io/packagist/dm/kelcode/tooley)](https://packagist.org/packages/kelcode/tooley) | [![PHP CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/php-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/php-ci.yaml) |
 
-PHP is in development: see the [PHP SDK README](packages/php/README.md). The planned Composer package is `kelcode/tooley`; it is not published yet.
+Go is in development: see the [Go SDK README](packages/go/README.md) (Go 1.26+). The module is not published yet. [![Go CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/go-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/go-ci.yaml)
 
 ### Installation
 
@@ -25,6 +26,12 @@ npm install @kelcode/tooley
 
 ```sh
 pip install kelcode-tooley
+```
+
+**PHP**
+
+```sh
+composer require kelcode/tooley
 ```
 
 See the respective SDK README for usage, and [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) for release notes.
