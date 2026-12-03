@@ -6,11 +6,25 @@ Keep changes scoped to the relevant SDK and use its package-local commands. Add 
 
 Install Docker and the [VS Code Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers). Open the repository and select **Dev Containers: Reopen in Container** from the command palette. On WSL, keep the checkout in the Linux filesystem.
 
-The container provides Debian 13, Node.js 24, Python 3.13, PHP 8.5 with the development extensions, Composer 2.11.3, Go 1.27, Git, GitHub CLI and OpenSSL. Dependency installation runs as a non-root user after creation. The Python environment is kept under the container user's home; the JavaScript and PHP dependencies remain package-local. Rebuild after changes to the Dockerfile, or rerun `bash .devcontainer/post-create.sh` to refresh dependencies. Run `bash .devcontainer/check.sh` for the local contract, unit and consumer checks.
+The container provides Debian 13, Node.js 24, Python 3.13, PHP 8.6 with the development extensions, Composer 2.11.3, Go 1.27, Git, GitHub CLI and OpenSSL. Dependency installation runs as a non-root user after creation. The Python environment is kept under the container user's home; the JavaScript and PHP dependencies remain package-local. Rebuild after changes to the Dockerfile, or rerun `bash .devcontainer/post-create.sh` to refresh dependencies. Run `bash .devcontainer/check.sh` for the local contract, unit and consumer checks.
 
 Runtime image tags pin version lines (Composer pins its release), not immutable digests; Debian packages and Python dependency resolution can also change on rebuild. CI remains authoritative for the full supported runtime matrix. No privileged mode, Docker socket, publishing credentials or production wallet secrets are configured. VS Code may forward Git credentials and the SSH agent from the host by default; only open trusted checkouts, and do not run untrusted changes with forwarded credentials. The container shares the working tree with the host, so installed dependencies and generated files can persist there. Home-directory caches are retained until the container is removed or rebuilt; no shared named cache volumes are configured.
 
 The optional Dev Container CI workflow builds the image and exercises the bootstrap and non-production checks without production credentials (package installation and isolated Python builds may contact public dependency registries). It is not a required branch-protection check because it uses path filters.
+
+## Path-aware SDK CI
+
+All four SDK workflows still start on every pull request and push to main. A shared, read-only routing job compares the complete checked-out Git tree with the event's base revision; the stable required checks always evaluate the routing result and the expected test/packaging outcomes.
+
+- Changes confined to a known SDK directory run that SDK's full matrix and packaging checks, including package-local documentation
+- Root README, CONTRIBUTING and SECURITY Markdown files, and Markdown under docs, need no SDK runtime jobs when changed on their own
+- Shared contract, workflow, Dev Container, shared script, licence and unknown paths run all SDK suites
+- Changes spanning multiple SDK directories select all affected SDKs; deletions and renames are included
+- Missing or unreliable comparison revisions, empty diffs and unsupported events conservatively run the full applicable suite
+
+A failed router, invalid output, unexpected skipped job or failed required test cannot pass the aggregate check. The four check names remain unchanged. Manual dispatch runs the full selected language workflow, as do applicable release-tag events. Release publication, reconciliation, production integration and optional Dev Container workflows retain their existing triggers and checks.
+
+Run `python3 scripts/test_ci_scope.py` from the repository root to test the routing policy, including SHA-1 and SHA-256 Git fixtures. These regression checks also run in the routing jobs. No third-party path-filter action is required.
 
 ## JavaScript / TypeScript
 
