@@ -1,0 +1,33 @@
+name: Dev Container CI
+on:
+  pull_request:
+    paths:
+      - '.devcontainer/**'
+      - '.github/workflows/devcontainer-ci.yaml'
+  push:
+    branches: [main]
+    paths:
+      - '.devcontainer/**'
+      - '.github/workflows/devcontainer-ci.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build development image
+        run: |
+          docker build --pull \
+            --build-arg USER_UID="$(id -u)" \
+            --build-arg USER_GID="$(id -g)" \
+            -t tooley-dev:ci .devcontainer
+      - name: Validate non-root development setup
+        run: |
+          docker run --rm --init \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspaces/tooley-sdks" \
+            tooley-dev:ci bash -c 'bash .devcontainer/post-create.sh && bash .devcontainer/check.sh'
