@@ -36,6 +36,14 @@ jobs:
           cache: false
           check-latest: true
       - run: python3 scripts/generate_types.py --check
+      - name: Validate release tooling and finalised metadata
+        run: |
+          python3 -m py_compile ../../scripts/reconcile-go-releases.py
+          version="$(sed -n 's/^## \([01]\.[0-9]\+\.[0-9]\+\)$/v\1/p' CHANGELOG.md | head -n 1)"
+          heading="$(grep -m 1 '^## ' CHANGELOG.md)"
+          if [ -n "$version" ] && [ "$heading" = "## ${version#v}" ]; then
+            python3 ../../scripts/reconcile-go-releases.py preflight --version "$version"
+          fi
       - name: Check formatting and absence of external modules
         run: |
           test -z "$(gofmt -l .)"
