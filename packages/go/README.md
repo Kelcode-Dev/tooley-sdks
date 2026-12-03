@@ -1,8 +1,8 @@
 # Tooley Go SDK
 
-Official Go client for the Tooley commercial API (contract 1.3.0). Initial release candidate, not yet published. Requires Go 1.26 or later. No third-party runtime dependencies.
+Official Go client for the Tooley commercial API (contract 1.3.0). Requires Go 1.26 or later. No third-party runtime dependencies.
 
-The module is `github.com/Kelcode-Dev/tooley-sdks/packages/go`, imported as `tooley`. After publication, install a stable version using `go get github.com/Kelcode-Dev/tooley-sdks/packages/go@v0.1.0`.
+The module is `github.com/Kelcode-Dev/tooley-sdks/packages/go`, imported as `tooley`. Install a published version using `go get github.com/Kelcode-Dev/tooley-sdks/packages/go@v0.1.0`.
 
 ```go
 client, err := tooley.NewClient(tooley.Config{APIToken: os.Getenv("TOOLEY_API_TOKEN")})
@@ -34,4 +34,4 @@ go vet ./...
 python3 scripts/test_package.py
 ```
 
-Use `python3 scripts/generate_types.py` to regenerate types from the authoritative snapshot. The packaging test uses an isolated local Git repository and a synthetic version; no public registry credentials or network are required. The real module proxy and checksum database must be verified before announcing the first release. Live integration is separate and opt-in; see [integration/README.md](integration/README.md).
+Use `python3 scripts/generate_types.py` to regenerate types from the authoritative snapshot. The packaging test uses an isolated local Git repository and a synthetic version; no public registry credentials or network are required. Release tags are validated against the public Go module proxy and checksum database before a GitHub Release is announced. Live integration is separate and opt-in; see [integration/README.md](integration/README.md).
