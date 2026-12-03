@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 - Synchronous PHP client for commercial API 1.3.0
 - Generated wire array-shape types, dynamic catalogue discovery and caller-controlled idempotency
