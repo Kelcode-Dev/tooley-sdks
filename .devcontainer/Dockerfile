@@ -1,5 +1,5 @@
 # Use CLI-only official images, with the same Debian release for native binaries.
-FROM node:25-trixie-slim AS node
+FROM node:26-trixie-slim AS node
 FROM golang:1.27-trixie AS golang
 FROM composer:2.11.3 AS composer
 FROM php:8.6-cli-trixie
