@@ -2,7 +2,27 @@
 
 Official Go client for the Tooley commercial API (contract 1.3.0). Requires Go 1.26 or later. No third-party runtime dependencies.
 
-The module is `github.com/Kelcode-Dev/tooley-sdks/packages/go`, imported as `tooley`. Install a published version using `go get github.com/Kelcode-Dev/tooley-sdks/packages/go@v0.1.0`.
+The module is `github.com/Kelcode-Dev/tooley-sdks/packages/go`, imported as `tooley`.
+
+## Installation
+
+The Go SDK is a library, not a standalone executable. Run `go get` from within an existing Go module (a project with a `go.mod` file).
+
+If you are starting a new project, first run the following from your project's directory:
+
+```sh
+go mod init example.com/myapp
+```
+
+Replace `example.com/myapp` with your own module path. Then add the SDK:
+
+```sh
+go get github.com/Kelcode-Dev/tooley-sdks/packages/go@v0.1.0
+```
+
+Use the published version you want to pin. `go install` is for executables and cannot install the SDK as a library.
+
+## Usage
 
 ```go
 client, err := tooley.NewClient(tooley.Config{APIToken: os.Getenv("TOOLEY_API_TOKEN")})
