@@ -55,7 +55,25 @@ See the respective SDK README for usage, and [GitHub Releases](https://github.co
 
 ## CLI
 
-The [Tooley CLI](packages/cli/README.md) is an independently versioned, catalogue-driven executable built on the Go SDK. It is currently unreleased. Unlike the library SDK, it will be installable using `go install` or a standalone binary.
+[![CLI release](https://img.shields.io/github/v/release/Kelcode-Dev/tooley-sdks?filter=packages%2Fcli%2Fv%2A&label=cli&logo=go)](https://github.com/Kelcode-Dev/tooley-sdks/releases)
+[![CLI CI](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/cli-ci.yaml/badge.svg?branch=main)](https://github.com/Kelcode-Dev/tooley-sdks/actions/workflows/cli-ci.yaml)
+
+The [Tooley CLI](packages/cli/README.md) is an independently versioned command-line client built on the Go SDK. Discover tools, run jobs, download results and manage credit usage directly from a terminal or shell script.
+
+Install the executable with Go 1.26 or later (no existing Go module is required):
+
+```sh
+go install github.com/Kelcode-Dev/tooley-sdks/packages/cli/cmd/tooley@v0.1.0
+```
+
+Alternatively, download a standalone binary for Linux, macOS or Windows (AMD64 or ARM64) from [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases/tag/packages%2Fcli%2Fv0.1.0). No Go installation is needed for the prebuilt binaries. Verify the SHA-256 checksums and GitHub build provenance before extracting an archive.
+
+```sh
+tooley version
+tooley tools list
+```
+
+Catalogue discovery needs no credentials. Set `TOOLEY_API_TOKEN` securely in your environment for protected commands. See the [CLI README](packages/cli/README.md) for authentication, commands, provenance verification and safe automation.
 
 ## Shared API contract
 
