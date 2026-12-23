@@ -54,7 +54,7 @@ Inspect the tool before submitting:
 tooley tools describe image-to-size
 ```
 
-With a unique, persisted idempotency key already set in `TOOLEY_IDEMPOTENCY_KEY`, submit one image and download the result:
+Submit one image and download the result (the CLI generates an idempotency key if none is supplied):
 
 ```sh
 tooley tools run image-to-size --file photo.jpg \
@@ -62,13 +62,13 @@ tooley tools run image-to-size --file photo.jpg \
   --output compressed.jpg
 ```
 
-This consumes credits if successful. For directory processing, loop over input files, use a distinct persisted key per logical job and choose a distinct output path. Do not reuse a key for different inputs. Tool parameters, prices and availability come from the server; no tool catalogue is compiled into the CLI.
+This consumes credits if successful. For directory processing, loop over input files and choose a distinct output path. Unset any previous `TOOLEY_IDEMPOTENCY_KEY` to generate a fresh key for each invocation, or pass a distinct persisted key per logical job for restart-safe automation. Do not reuse a key for different inputs. Tool parameters, prices and availability come from the server; no tool catalogue is compiled into the CLI.
 
 ## Automation and recovery
 
 - Successful results are JSON on stdout, suitable for tools such as jq. The run command returns an object with `submission`, optional terminal `job` and `downloaded`; on a polling or download failure it still returns the known submission ID. Other commands return the API response or a download acknowledgement. Treat results as private data and avoid collecting them in shared CI logs.
 - Exit status: 0 success, 1 request/IO/protocol failure, 2 invalid usage or configuration, 3 terminal failed/cancelled job when running or waiting, 130 interrupted. Status queries and cancellation requests return success if the request succeeds, independently of the reported job state.
-- Before a chargeable submission, persist a unique key and pass it with `TOOLEY_IDEMPOTENCY_KEY` (preferred) or `--idempotency-key`. The CLI deliberately refuses submissions without one. Never retry using a new key after an ambiguous submission; reuse the original key and identical inputs only after investigating the outcome.
+- The CLI uses `--idempotency-key` first, then a non-empty `TOOLEY_IDEMPOTENCY_KEY`, otherwise generates a cryptographically random UUIDv4 for each submission. Generated keys are returned in the top-level `idempotency_key` JSON field on stdout, including on submission failure, for deliberate recovery. Supplied keys are not echoed. Do not log this recovery data. If process termination or stdout loss is possible, persist a unique key before submission and supply it explicitly. Never retry with a new key after an ambiguous submission; reuse the original key and identical inputs only after investigating the outcome.
 - Polling defaults to five minutes and one second between requests; change these with `--timeout` and `--interval` (minimum one second). The SDK honours HTTP 429 Retry-After. A local interruption or timeout does not cancel the remote job. Use `jobs wait` or `jobs cancel` on a known job ID. No automatic chargeable retries.
 - `--output` on `tools run` downloads only when exactly one output is listed. Multiple outputs require explicit per-index downloads. The destination's parent must exist, and the destination must not already exist. The CLI streams to a private temporary file in that directory and publishes it through an exclusive hard link only after a complete download. Filesystems without hard-link support fail safely; no overwrite fallback. The SDK uses private temporary storage for multipart uploads. Neither mechanism provides secure erasure.
 - File contents and tool results may contain personal or sensitive information. All processing occurs remotely; ensure you are entitled to upload the inputs and retrieve outputs before expiry.

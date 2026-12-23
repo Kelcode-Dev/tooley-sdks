@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -194,9 +195,14 @@ func TestRejectInvalidInputBeforeNetwork(t *testing.T) {
 			t.Fatalf("invalid args returned %d", code)
 		}
 	}
-	delete(env, "TOOLEY_IDEMPOTENCY_KEY")
+	for _, key := range []string{"", "invalid key", strings.Repeat("x", 201)} {
+		if c.run(context.Background(), []string{"tools", "submit", "x", "--idempotency-key", key}) != 2 {
+			t.Fatal("invalid explicit key accepted")
+		}
+	}
+	env["TOOLEY_IDEMPOTENCY_KEY"] = "invalid key"
 	if c.run(context.Background(), []string{"tools", "submit", "x"}) != 2 {
-		t.Fatal("missing key accepted")
+		t.Fatal("invalid environment key accepted")
 	}
 	delete(env, "TOOLEY_API_TOKEN")
 	if c.run(context.Background(), []string{"wallet", "balance"}) != 2 {
@@ -282,5 +288,90 @@ func TestJobAndWalletCommands(t *testing.T) {
 	}
 	if calls.Load() != 8 {
 		t.Fatalf("got %d calls", calls.Load())
+	}
+}
+
+func receivedKey(t *testing.T, keys <-chan string) string {
+	t.Helper()
+	select {
+	case key := <-keys:
+		return key
+	default:
+		t.Fatal("no submission received")
+		return ""
+	}
+}
+
+func TestOptionalIdempotencyKey(t *testing.T) {
+	var keys = make(chan string, 8)
+	c, out, diag, env := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			keys <- r.Header.Get("Idempotency-Key")
+			fmt.Fprint(w, `{"job_id":"j","state":"queued"}`)
+			return
+		}
+		fmt.Fprint(w, `{"id":"j","state":"result"}`)
+	})
+	uuid4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	delete(env, "TOOLEY_IDEMPOTENCY_KEY")
+	var previous string
+	for _, command := range []string{"submit", "run"} {
+		out.Reset()
+		if code := c.run(context.Background(), []string{"tools", command, "x"}); code != 0 {
+			t.Fatalf("exit %d: %s", code, diag)
+		}
+		key := receivedKey(t, keys)
+		if !uuid4.MatchString(key) || key == previous {
+			t.Fatal("generated key is not a fresh UUIDv4")
+		}
+		var result map[string]any
+		if json.Unmarshal(out.Bytes(), &result) != nil || result["idempotency_key"] != key {
+			t.Fatal("missing generated recovery key")
+		}
+		if strings.Contains(diag.String(), key) {
+			t.Fatal("generated key leaked to diagnostics")
+		}
+		previous = key
+	}
+	env["TOOLEY_IDEMPOTENCY_KEY"] = "env-key"
+	for _, tc := range []struct {
+		args []string
+		key  string
+	}{
+		{[]string{"tools", "submit", "x"}, "env-key"},
+		{[]string{"tools", "run", "x", "--idempotency-key", "flag-key"}, "flag-key"},
+		{[]string{"tools", "submit", "x", "--idempotency-key", "flag-key"}, "flag-key"},
+	} {
+		out.Reset()
+		if code := c.run(context.Background(), tc.args); code != 0 {
+			t.Fatalf("exit %d", code)
+		}
+		if receivedKey(t, keys) != tc.key || strings.Contains(out.String(), tc.key) || strings.Contains(diag.String(), tc.key) {
+			t.Fatal("explicit key not forwarded or was echoed")
+		}
+	}
+}
+
+func TestGeneratedKeyRecoveryOnAmbiguousSubmission(t *testing.T) {
+	for _, command := range []string{"submit", "run"} {
+		t.Run(command, func(t *testing.T) {
+			keys := make(chan string, 2)
+			c, out, diag, env := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+				keys <- r.Header.Get("Idempotency-Key")
+				w.WriteHeader(502)
+			})
+			delete(env, "TOOLEY_IDEMPOTENCY_KEY")
+			if code := c.run(context.Background(), []string{"tools", command, "x"}); code != 1 {
+				t.Fatalf("exit %d", code)
+			}
+			key := receivedKey(t, keys)
+			if len(keys) != 0 {
+				t.Fatal("submission retried")
+			}
+			var result map[string]string
+			if json.Unmarshal(out.Bytes(), &result) != nil || result["idempotency_key"] != key || key == "" || strings.Contains(diag.String(), key) {
+				t.Fatal("generated recovery key not returned safely")
+			}
+		})
 	}
 }

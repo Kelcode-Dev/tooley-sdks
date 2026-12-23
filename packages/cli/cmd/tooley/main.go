@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -39,9 +40,9 @@ Usage:
   tooley version
   tooley help
 
-Protected operations require TOOLEY_API_TOKEN. Submissions require a
-persisted idempotency key (flag or TOOLEY_IDEMPOTENCY_KEY). JSON results
-go to stdout; diagnostics go to stderr. Files are never overwritten.
+Protected operations require TOOLEY_API_TOKEN. Submissions use an explicit
+idempotency key (flag or TOOLEY_IDEMPOTENCY_KEY) or a generated UUIDv4.
+JSON results go to stdout; diagnostics go to stderr. Files are never overwritten.
 `
 
 type api interface {
@@ -335,10 +336,29 @@ func validKey(key string) bool {
 	return true
 }
 
+// randomKey generates an RFC 9562 UUIDv4 using the operating system CSPRNG.
+func randomKey() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
+}
+
+// Only generated keys are returned as intentional recovery data on stdout;
+// caller-supplied keys and credentials are not echoed.
+type submitResult struct {
+	tooley.JobSubmission
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+}
+
 type runResult struct {
-	Submission tooley.JobSubmission `json:"submission"`
-	Job        *tooley.Job          `json:"job,omitempty"`
-	Downloaded bool                 `json:"downloaded"`
+	IdempotencyKey string               `json:"idempotency_key,omitempty"`
+	Submission     tooley.JobSubmission `json:"submission"`
+	Job            *tooley.Job          `json:"job,omitempty"`
+	Downloaded     bool                 `json:"downloaded"`
 }
 
 func (c cli) submit(ctx context.Context, args []string, wait bool) int {
@@ -358,8 +378,17 @@ func (c cli) submit(ctx context.Context, args []string, wait bool) int {
 		p = pollFlags(f)
 		output = f.String("output", "", "")
 	}
-	if !parse(f, args[1:]) || (wait && !p.valid()) || !validKey(*key) {
-		return c.badUsage("Invalid submission arguments or missing persisted idempotency key.")
+	if !parse(f, args[1:]) || (wait && !p.valid()) {
+		return c.badUsage("Invalid submission arguments.")
+	}
+	explicitFlag := false
+	f.Visit(func(opt *flag.Flag) {
+		if opt.Name == "idempotency-key" {
+			explicitFlag = true
+		}
+	})
+	if (explicitFlag || *key != "") && !validKey(*key) {
+		return c.badUsage("Invalid idempotency key.")
 	}
 	if wait && *output != "" {
 		if err := checkDestination(*output); err != nil {
@@ -389,20 +418,34 @@ func (c cli) submit(ctx context.Context, args []string, wait bool) int {
 		handles = append(handles, h)
 		uploads = append(uploads, tooley.Upload{Filename: filepath.Base(path), Data: h})
 	}
-	// Exactly one call. The caller owns the idempotency key and must reuse it
-	// with unchanged inputs after an ambiguous outcome.
+	// Generate once per logical invocation, never per attempt. A caller
+	// needing crash-safe recovery must persist an explicit key beforehand.
+	var generatedKey string
+	if *key == "" {
+		generatedKey, err = randomKey()
+		if err != nil {
+			return c.failed(ctx, err, "Could not generate idempotency key")
+		}
+		*key = generatedKey
+	}
+	// Exactly one call. Reuse the same key and unchanged inputs after an
+	// ambiguous outcome; never automatically submit again.
 	sub, err := client.SubmitJob(ctx, slug, tooley.SubmissionOptions{Params: params, Files: uploads, IdempotencyKey: *key})
 	for _, h := range handles {
 		h.Close()
 	}
 	handles = nil
 	if err != nil {
-		return c.failed(ctx, err, "Submission failed; do not submit with a new key until the outcome is known")
+		code := c.failed(ctx, err, "Submission failed; do not submit with a new key until the outcome is known")
+		if generatedKey != "" && c.emit(map[string]string{"idempotency_key": generatedKey}) != 0 {
+			return 1
+		}
+		return code
 	}
 	if !wait {
-		return c.emit(sub)
+		return c.emit(submitResult{JobSubmission: sub, IdempotencyKey: generatedKey})
 	}
-	result := runResult{Submission: sub}
+	result := runResult{Submission: sub, IdempotencyKey: generatedKey}
 	job, err := client.WaitForJob(ctx, sub.JobID, p.options())
 	if err != nil {
 		code := c.failed(ctx, err, "Could not finish waiting; recover using the returned job ID")

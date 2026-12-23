@@ -28,7 +28,7 @@ The Go SDK uses standard-library `net/http`, generated wire structs and explicit
 
 The [CLI](../packages/cli/README.md) is a separate Go module depending on a pinned, published version of the Go SDK. It delegates discovery, transport, authentication, submission and polling to that SDK; it neither duplicates the transport nor generates another set of wire types. Commands are driven by public tool slugs and JSON parameters, not a static processor inventory.
 
-The initial interface is non-interactive and uses environment-only API credentials. It accepts caller-owned, persisted idempotency keys, writes requested JSON results to stdout and safe diagnostics to stderr, and downloads to explicit, non-overwriting destinations. Browser-based credential issuance requires a separately designed API flow and is not implemented.
+The initial interface is non-interactive and uses environment-only API credentials. It accepts caller-owned, persisted idempotency keys or generates a cryptographically random UUIDv4 for each unkeyed submission, writes requested JSON results to stdout and safe diagnostics to stderr, and downloads to explicit, non-overwriting destinations. Browser-based credential issuance requires a separately designed API flow and is not implemented.
 
 ## Shared responsibilities and trust boundaries
 
