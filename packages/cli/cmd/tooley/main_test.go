@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -371,6 +372,26 @@ func TestGeneratedKeyRecoveryOnAmbiguousSubmission(t *testing.T) {
 			var result map[string]string
 			if json.Unmarshal(out.Bytes(), &result) != nil || result["idempotency_key"] != key || key == "" || strings.Contains(diag.String(), key) {
 				t.Fatal("generated recovery key not returned safely")
+			}
+		})
+	}
+}
+
+func TestSDKVersionFromBuildMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		info *debug.BuildInfo
+		want string
+	}{
+		{"linked", &debug.BuildInfo{Deps: []*debug.Module{{Path: sdkModulePath, Version: "v0.2.3"}}}, "v0.2.3"},
+		{"replacement", &debug.BuildInfo{Deps: []*debug.Module{{Path: sdkModulePath, Version: "v0.2.3", Replace: &debug.Module{Path: "example.invalid/fork", Version: "v0.2.4"}}}}, "v0.2.4"},
+		{"local replacement", &debug.BuildInfo{Deps: []*debug.Module{{Path: sdkModulePath, Version: "v0.2.3", Replace: &debug.Module{Path: "/private/path"}}}}, "(devel)"},
+		{"missing dependency", &debug.BuildInfo{}, "(unknown)"},
+		{"absent metadata", nil, "(unknown)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sdkVersion(tc.info); got != tc.want {
+				t.Fatalf("sdk version = %q, want %q", got, tc.want)
 			}
 		})
 	}

@@ -7,3 +7,4 @@
 - Wallet balance, transactions and public credit packs
 - Environment-only credentials, optional caller-owned idempotency keys with UUIDv4 defaults and JSON output
 - Standalone Go module and cross-platform build targets
+- Version reporting includes the linked Go SDK version from build metadata

@@ -119,6 +119,29 @@ func version() string {
 	return "(devel)"
 }
 
+const sdkModulePath = "github.com/Kelcode-Dev/tooley-sdks/packages/go"
+
+// Read the actual linked module version, not a static copy of go.mod.
+func sdkVersion(info *debug.BuildInfo) string {
+	if info != nil {
+		for _, dep := range info.Deps {
+			if dep == nil || dep.Path != sdkModulePath {
+				continue
+			}
+			if dep.Replace != nil {
+				if dep.Replace.Version == "" {
+					return "(devel)"
+				}
+				return dep.Replace.Version
+			}
+			if dep.Version != "" {
+				return dep.Version
+			}
+		}
+	}
+	return "(unknown)"
+}
+
 func (c cli) client(protected bool) (api, int) {
 	token := c.env("TOOLEY_API_TOKEN")
 	if protected && token == "" {
@@ -159,7 +182,8 @@ func (c cli) run(ctx context.Context, args []string) int {
 		return 0
 	}
 	if len(args) == 1 && (args[0] == "version" || args[0] == "--version") {
-		return c.emit(map[string]string{"version": version(), "api_contract": tooley.APIContractVersion})
+		info, _ := debug.ReadBuildInfo()
+		return c.emit(map[string]string{"version": version(), "sdk_version": sdkVersion(info), "api_contract": tooley.APIContractVersion})
 	}
 	if len(args) < 2 {
 		return c.badUsage("Unknown command.")

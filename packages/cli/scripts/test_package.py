@@ -24,6 +24,8 @@ def run(*args, cwd, env=None):
 
 
 def main():
+    manifest = json.loads(run("go", "mod", "edit", "-json", cwd=PACKAGE))
+    sdk_version = next(dep["Version"] for dep in manifest["Require"] if dep["Path"] == SDK)
     tracked = set(run("git", "ls-files", "--", ".", cwd=PACKAGE).splitlines())
     if tracked != FILES:
         raise SystemExit("Unexpected tracked CLI files: " + repr(sorted(tracked ^ FILES)))
@@ -73,6 +75,8 @@ def main():
         result = json.loads(run(str(binary), "version", cwd=consumer, env=env))
         if result["version"] != VERSION:
             raise SystemExit("Unexpected installed CLI version")
+        if result["sdk_version"] != sdk_version:
+            raise SystemExit("Unexpected linked SDK version")
         if "tooley tools run" not in run(str(binary), "help", cwd=consumer, env=env):
             raise SystemExit("Installed CLI help is invalid")
         if (consumer / "go.mod").exists():

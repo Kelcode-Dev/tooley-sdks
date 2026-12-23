@@ -42,7 +42,7 @@ The default API origin is `https://api.tooley.work`. For trusted test environmen
 | `tooley wallet balance` | Check available and reserved credits |
 | `tooley wallet transactions --limit N` | Inspect wallet transactions |
 | `tooley credits packs` | List public credit packs |
-| `tooley version` | Report CLI and API contract versions |
+| `tooley version` | Report CLI, linked Go SDK and API contract versions |
 
 Run `tooley help` for supported flags. To run any published tool, use its slug from `tools list`. Parameters are tool-specific; inspect the live schema with `tools describe`. Supply a JSON object via `--params`, `--params-file PATH` or `--params-file -` (standard input). Use the latter two for sensitive parameters rather than exposing them in process arguments. Repeat `--file PATH` for file inputs. Each path must refer to a readable regular file.
 
