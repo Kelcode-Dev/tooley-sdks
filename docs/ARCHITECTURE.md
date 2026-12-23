@@ -24,6 +24,12 @@ The PHP SDK provides a synchronous `Kelcode\Tooley\TooleyClient` using native cU
 
 The Go SDK uses standard-library `net/http`, generated wire structs and explicit caller contexts. Its default transport uses fresh HTTP/1.1 connections, disables redirects and environment proxies, and avoids automatic request replays. Multipart uploads spool to private temporary storage; downloads are caller-owned response streams. The Go module is published through signed subdirectory release tags; public proxy and checksum database verification check the exact tagged module.
 
+## Command-line interface
+
+The [CLI](../packages/cli/README.md) is a separate Go module depending on a pinned, published version of the Go SDK. It delegates discovery, transport, authentication, submission and polling to that SDK; it neither duplicates the transport nor generates another set of wire types. Commands are driven by public tool slugs and JSON parameters, not a static processor inventory.
+
+The initial interface is non-interactive and uses environment-only API credentials. It accepts caller-owned, persisted idempotency keys, writes requested JSON results to stdout and safe diagnostics to stderr, and downloads to explicit, non-overwriting destinations. Browser-based credential issuance requires a separately designed API flow and is not implemented.
+
 ## Shared responsibilities and trust boundaries
 
 No SDK runs processors, settles credits or owns storage; the commercial REST API remains the sole authority. None implements payment forms, wallet recovery, telemetry, persistent credentials, automatic chargeable retries or automatic writing to caller output paths.
@@ -46,7 +52,7 @@ Each SDK has its own CI and package validation:
 - Go checks generated wire structs, mocked and real TLS transport behaviour, race detection, vet and a tagged module archive and clean consumer from an isolated SHA-256 Git repository
 - All perform dependency auditing as part of CI; separate opt-in live integration suites validate API compatibility using dedicated test wallets
 
-The four mandatory SDK CI workflows use a common Git-based change detector. Only affected SDKs run their expensive matrices for ordinary pull requests and main pushes, while shared or unknown changes select all SDKs. Documentation-only changes outside packages can skip every SDK matrix. Each stable aggregate check requires successful routing and explicitly checks the expected job results. Uncertain comparisons, manual dispatch and applicable tag events run full suites.
+The four mandatory SDK CI workflows and the CLI CI workflow use a common Git-based change detector. Only affected SDKs run their expensive matrices for ordinary pull requests and main pushes, while shared or unknown changes select all SDKs. Documentation-only changes outside packages can skip every SDK and CLI matrix. Each stable aggregate check requires successful routing and explicitly checks the expected job results. Uncertain comparisons, manual dispatch and applicable tag events run full suites.
 
 Production integration workflows share a concurrency group to prevent overlapping use of those wallets. See [CONTRIBUTING.md](../CONTRIBUTING.md) for local checks.
 

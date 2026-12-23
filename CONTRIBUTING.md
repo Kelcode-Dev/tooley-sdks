@@ -14,7 +14,7 @@ The optional Dev Container CI workflow builds the image and exercises the bootst
 
 ## Path-aware SDK CI
 
-All four SDK workflows still start on every pull request and push to main. A shared, read-only routing job compares the complete checked-out Git tree with the event's base revision; the stable required checks always evaluate the routing result and the expected test/packaging outcomes.
+All four SDK workflows and the CLI workflow start on every pull request and push to main. A shared, read-only routing job compares the complete checked-out Git tree with the event's base revision; the stable required checks always evaluate the routing result and the expected test/packaging outcomes.
 
 - Changes confined to a known SDK directory run that SDK's full matrix and packaging checks, including package-local documentation
 - Root README, CONTRIBUTING and SECURITY Markdown files, and Markdown under docs, need no SDK runtime jobs when changed on their own
@@ -22,7 +22,7 @@ All four SDK workflows still start on every pull request and push to main. A sha
 - Changes spanning multiple SDK directories select all affected SDKs; deletions and renames are included
 - Missing or unreliable comparison revisions, empty diffs and unsupported events conservatively run the full applicable suite
 
-A failed router, invalid output, unexpected skipped job or failed required test cannot pass the aggregate check. The four check names remain unchanged. Manual dispatch runs the full selected language workflow, as do applicable release-tag events. Release publication, reconciliation, production integration and optional Dev Container workflows retain their existing triggers and checks.
+A failed router, invalid output, unexpected skipped job or failed required test cannot pass the aggregate check. The four existing check names remain unchanged; the CLI has its own `cli-ci-required` check. Manual dispatch runs the full selected language workflow, as do applicable release-tag events. Release publication, reconciliation, production integration and optional Dev Container workflows retain their existing triggers and checks.
 
 Run `python3 scripts/test_ci_scope.py` from the repository root to test the routing policy, including SHA-1 and SHA-256 Git fixtures. These regression checks also run in the routing jobs. No third-party path-filter action is required.
 
@@ -93,6 +93,20 @@ python3 scripts/test_package.py
 ```
 
 Stage the new module files before the packaging check. The test downloads a tagged module from an isolated local SHA-256 Git repository, compares the archive allowlist and contents, and runs a clean consumer. It does not contact the public Go registry. CI scans reachable vulnerabilities with a pinned Go-team tool, without adding runtime dependencies.
+
+## CLI
+
+Go 1.26 or later. From `packages/cli`:
+
+```sh
+go mod verify
+go mod tidy -diff
+go vet ./...
+go test -race -count=1 ./...
+python3 scripts/test_package.py
+```
+
+The CLI is an independent module with a pinned published SDK dependency. Stage package files before running the synthetic tagged installation test. No production credits or credentials are needed. See its [README](packages/cli/README.md).
 
 ## Shared API contract
 

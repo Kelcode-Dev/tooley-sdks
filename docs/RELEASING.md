@@ -87,3 +87,15 @@ The tag-triggered Go CI repeats the runtime matrix and, in a separate read-only 
 If the public proxy rejects SHA-256 repository retrieval or the downloaded bytes differ, stop and investigate. Never move an existing tag or disable checksum verification to force acceptance. Any distribution-layout change requires a separately reviewed decision. A defective published version requires a new version rather than retagging.
 
 Finally verify a clean public consumer installation and live public catalogue discovery before updating the root SDK table, organisation profile and product documentation. Do not claim publication acceptance until the public proxy and checksum database checks pass.
+
+## CLI releases
+
+The independent CLI module is `github.com/Kelcode-Dev/tooley-sdks/packages/cli`; release tags are signed annotated `packages/cli/vX.Y.Z` tags (v0 or v1). It depends on an immutable, checksum-verified release of the Go SDK, not a local replacement. The CLI is currently unreleased.
+
+Before publication, protect CLI tag creation and prevent tag updates/deletions, register the stable `cli-ci-required` branch check after it reports successfully, and prepare the package README for the intended version and finalise the first CLI changelog heading as exactly `## X.Y.Z`. Review and merge the release preparation PR and verify all checks. Run CLI CI manually on the intended main revision and verify the required CLI checks. Exercise public catalogue discovery and an explicit paid job with a dedicated test wallet before release; never use customer credentials or automatically retry an ambiguous submission.
+
+Create and verify a signed annotated tag on that tested main commit. Pushing it publishes the Go module; there is no registry credential or staging mechanism. Do not move a published tag.
+
+The tag-triggered CLI CI verifies tag shape, annotation, main ancestry and changelog version, downloads the exact tag and validates its module archive against tracked source through the public Go proxy and checksum database, then installs the exact command from outside a module. It builds standalone Linux, macOS and Windows amd64/arm64 archives with SHA-256 checksums as a read-only workflow artefact. A maintainer must review the checks and publish a GitHub Release with the validated archives and checksums separately; this workflow does not create releases or move tags. Verify the signature locally before publishing and use a new version for any changed bytes.
+
+Only advertise the versioned `go install` command and binaries as publicly available after the exact release has been verified. See the [CLI README](../packages/cli/README.md) for the proposed initial install command.

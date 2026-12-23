@@ -16,6 +16,8 @@ class ScopeTests(unittest.TestCase):
                 self.assertEqual(classify([f"packages/{language}/README.md".encode()]), {language})
         self.assertEqual(classify([b"README.md", b"CONTRIBUTING.md", b"docs/ARCHITECTURE.md"]), set())
         self.assertEqual(classify([b"packages/js/package.json", b"packages/go/go.mod"]), {"js", "go"})
+        self.assertEqual(classify([b"packages/cli/go.mod"]), {"cli"})
+        self.assertEqual(classify([b"packages/cli/go.sum", b"packages/go/client.go"]), {"cli", "go"})
         for shared in (b"contracts/openapi.json", b".github/workflows/go-ci.yaml", b"scripts/ci_scope.py",
                        b".devcontainer/Dockerfile", b"LICENSE", b"packages/new/tool", b"docs/build.py"):
             with self.subTest(shared=shared):

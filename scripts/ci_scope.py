@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
-LANGUAGES = ("js", "python", "php", "go")
+LANGUAGES = ("js", "python", "php", "go", "cli")
 DOCS = {b"README.md", b"CONTRIBUTING.md", b"SECURITY.md"}
 OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 

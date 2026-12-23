@@ -1,0 +1,155 @@
+name: CLI CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['packages/cli/v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+  GOTELEMETRY: 'off'
+jobs:
+  changes:
+    uses: ./.github/workflows/ci-scope.yaml
+    with:
+      language: cli
+  test:
+    needs: [changes]
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.26.x', '1.27.x']
+    defaults:
+      run:
+        working-directory: packages/cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+          check-latest: true
+      - name: Check formatting, modules and lockfile
+        run: |
+          test -z "$(gofmt -l .)"
+          go mod verify
+          go mod tidy -diff
+          test "$(go list -m all | wc -l)" -eq 2
+          go list -m all | grep -E '^github\.com/Kelcode-Dev/tooley-sdks/packages/go v[01]\.[0-9]+\.[0-9]+$'
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Scan reachable vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - run: python3 scripts/test_package.py
+  required:
+    name: cli-ci-required
+    if: ${{ always() }}
+    needs: [changes, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require successful routing and expected test results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.run_tests }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          test "$CHANGES_RESULT" = success
+          case "$RUN_TESTS" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          test "$TEST_RESULT" = "$expected"
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/cli/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [test, required]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
+      - name: Verify release tag and public CLI module
+        env:
+          GOENV: 'off'
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOPRIVATE: ''
+          GONOPROXY: ''
+          GONOSUMDB: ''
+          GOFLAGS: ''
+        run: |
+          version="${GITHUB_REF_NAME#packages/cli/}"
+          [[ "$version" =~ ^v[01]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(grep -m 1 '^## ' packages/cli/CHANGELOG.md)" = "## ${version#v}"
+          module=github.com/Kelcode-Dev/tooley-sdks/packages/cli
+          root="$PWD/packages/cli"
+          work="$(mktemp -d)"
+          export GOMODCACHE="$work/cache" GOBIN="$work/bin"
+          cd "$work"
+          go mod download -json "$module@$version" > metadata.json
+          ROOT="$root" MODULE="$module" VERSION="$version" python3 - <<'PY'
+          import json, os, pathlib, subprocess, zipfile
+          root = pathlib.Path(os.environ["ROOT"])
+          prefix = os.environ["MODULE"] + "@" + os.environ["VERSION"] + "/"
+          meta = json.load(open("metadata.json"))
+          assert meta["Sum"] and meta["GoModSum"]
+          files = subprocess.check_output(["git", "ls-files", "-z", "--", "."], cwd=root).decode().strip("\0").split("\0")
+          with zipfile.ZipFile(meta["Zip"]) as archive:
+              assert set(archive.namelist()) == {prefix + p for p in files}
+              for p in files:
+                  assert archive.read(prefix + p) == (root / p).read_bytes()
+          assert pathlib.Path(meta["GoMod"]).read_bytes() == (root / "go.mod").read_bytes()
+          PY
+          go install "$module/cmd/tooley@$version"
+          "$GOBIN/tooley" version | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"] == sys.argv[1]' "$version"
+          test ! -e go.mod
+      - name: Build standalone archives
+        working-directory: packages/cli
+        run: |
+          version="${GITHUB_REF_NAME#packages/cli/}"
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            name="tooley-${version}-${os}-${arch}"
+            work="$(mktemp -d)"
+            binary=tooley
+            if [ "$os" = windows ]; then binary=tooley.exe; fi
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-X main.releaseVersion=$version" -o "$work/$binary" ./cmd/tooley
+            cp LICENSE README.md "$work/"
+            if [ "$os" = windows ]; then
+              zip -j "dist/$name.zip" "$work/$binary" "$work/LICENSE" "$work/README.md"
+            else
+              tar -C "$work" -czf "dist/$name.tar.gz" "$binary" LICENSE README.md
+            fi
+            if [ "$target" = linux/amd64 ]; then
+              "$work/$binary" version | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"] == sys.argv[1]' "$version"
+            fi
+            rm -rf "$work"
+          done
+          (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tooley-cli-release-archives
+          path: packages/cli/dist/
+          if-no-files-found: error
+          retention-days: 14

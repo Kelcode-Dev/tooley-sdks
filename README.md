@@ -53,6 +53,10 @@ go get github.com/Kelcode-Dev/tooley-sdks/packages/go
 
 See the respective SDK README for usage, and [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) for release notes.
 
+## CLI
+
+The [Tooley CLI](packages/cli/README.md) is an independently versioned, catalogue-driven executable built on the Go SDK. It is currently unreleased. Unlike the library SDK, it will be installable using `go install` or a standalone binary.
+
 ## Shared API contract
 
 The [API contract](contracts/openapi.json) is the commercial OpenAPI 3.1 snapshot (API v1.3.0).
