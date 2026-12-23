@@ -35,9 +35,21 @@ composer require kelcode/tooley
 
 **Go**
 
+The Go SDK is a library, not a standalone executable. Run `go get` from within an existing Go module (a project with a `go.mod` file).
+
+If you are starting a new project, first run the following from your project's directory:
+
+```sh
+go mod init example.com/myapp
+```
+
+Replace `example.com/myapp` with your own module path. Then add the SDK:
+
 ```sh
 go get github.com/Kelcode-Dev/tooley-sdks/packages/go
 ```
+
+`go install` is for executables and is not used to add this SDK.
 
 See the respective SDK README for usage, and [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) for release notes.
 
