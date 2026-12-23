@@ -1,0 +1,146 @@
+name: CLI CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['packages/cli/v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+  GOTELEMETRY: 'off'
+jobs:
+  changes:
+    uses: ./.github/workflows/ci-scope.yaml
+    with:
+      language: cli
+  test:
+    needs: [changes]
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.26.x', '1.27.x']
+    defaults:
+      run:
+        working-directory: packages/cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+          check-latest: true
+      - name: Check formatting, modules and lockfile
+        run: |
+          test -z "$(gofmt -l .)"
+          go mod verify
+          go mod tidy -diff
+          test "$(go list -m all | wc -l)" -eq 2
+          go list -m all | grep -E '^github\.com/Kelcode-Dev/tooley-sdks/packages/go v[01]\.[0-9]+\.[0-9]+$'
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Scan reachable vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - run: python3 scripts/test_package.py
+        if: matrix.go != '1.26.x'
+      - run: python3 scripts/test_package.py --release-archives
+        if: matrix.go == '1.26.x'
+      - run: python3 ../../scripts/test_cli_release.py
+  required:
+    name: cli-ci-required
+    if: ${{ always() }}
+    needs: [changes, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require successful routing and expected test results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.run_tests }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          test "$CHANGES_RESULT" = success
+          case "$RUN_TESTS" in
+            true) expected=success ;;
+            false) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          test "$TEST_RESULT" = "$expected"
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/cli/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [test, required]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      source_sha: ${{ steps.build.outputs.source_sha }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
+      - name: Verify public module and build standalone archives
+        id: build
+        run: |
+          version="${GITHUB_REF_NAME#packages/cli/}"
+          python3 scripts/cli_release.py build --version "$version" --directory "$RUNNER_TEMP/cli-release"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Attest release bundle
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/cli-release/*
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: tooley-cli-release-archives-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cli-release/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/cli/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cli-release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      attestations: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.release.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/cli-release
+      - name: Verify provenance and publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.release.outputs.source_sha }}
+        run: |
+          version="${GITHUB_REF_NAME#packages/cli/}"
+          python3 scripts/cli_release.py publish --version "$version" --commit "$SOURCE_SHA" --directory "$RUNNER_TEMP/cli-release"

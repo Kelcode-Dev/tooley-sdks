@@ -45,6 +45,16 @@ updates:
           - "minor"
           - "patch"
 
+  - package-ecosystem: "gomod"
+    directory: "/packages/cli"
+    schedule:
+      interval: "weekly"
+    groups:
+      cli-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
