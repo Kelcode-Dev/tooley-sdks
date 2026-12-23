@@ -12,7 +12,7 @@ For development, from `packages/cli` in a trusted checkout:
 go install ./cmd/tooley
 ```
 
-Once the desired CLI version is published, install it outside any existing module, for example:
+Install a published CLI version from anywhere, including outside an existing module. For example:
 
 ```sh
 go install github.com/Kelcode-Dev/tooley-sdks/packages/cli/cmd/tooley@v0.1.0
@@ -20,7 +20,7 @@ go install github.com/Kelcode-Dev/tooley-sdks/packages/cli/cmd/tooley@v0.1.0
 
 Unlike the library SDK's `go get`, this command installs an executable and does not require an existing Go module. Ensure the Go binary directory (`GOBIN`, or `GOPATH/bin` by default) is on your PATH.
 
-Alternatively, download the matching Linux, macOS or Windows archive from [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) once available. Verify the archive against `SHA256SUMS` and its GitHub build provenance before extracting it. With GitHub CLI, for example (adjust the filename and version to match the release):
+Alternatively, download the matching Linux, macOS or Windows archive from [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) (no Go installation required). Verify the archive against `SHA256SUMS` and its GitHub build provenance before extracting it. With GitHub CLI, for example (adjust the filename and version to match the release):
 
 ```sh
 gh attestation verify tooley-v0.1.0-linux-amd64.tar.gz \
