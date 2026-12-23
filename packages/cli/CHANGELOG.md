@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Catalogue discovery, generic tool submission and execution using the official Go SDK
 - Job status, waiting, cancellation, output listing and safe download
@@ -8,3 +8,4 @@
 - Environment-only credentials, optional caller-owned idempotency keys with UUIDv4 defaults and JSON output
 - Standalone Go module and cross-platform build targets
 - Version reporting includes the linked Go SDK version from build metadata
+- Standalone release archives, SHA-256 checksums and GitHub build provenance

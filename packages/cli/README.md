@@ -2,23 +2,32 @@
 
 A standalone, catalogue-driven command-line client for the Tooley commercial API. It uses the official Go SDK, pinned to a published module version; it does not duplicate the API client or run tools locally. The CLI is independently versioned from the SDK.
 
-**Status: unreleased.** Go 1.26 or later is required to build from source.
+Go 1.26 or later is required to build from source.
 
 ## Install
 
-Until the first release, from `packages/cli` in a trusted checkout:
+For development, from `packages/cli` in a trusted checkout:
 
 ```sh
 go install ./cmd/tooley
 ```
 
-After the first published CLI release, install the desired tagged version with the following command (v0.1.0 is the planned initial version, not yet published):
+Once the desired CLI version is published, install it outside any existing module, for example:
 
 ```sh
 go install github.com/Kelcode-Dev/tooley-sdks/packages/cli/cmd/tooley@v0.1.0
 ```
 
 Unlike the library SDK's `go get`, this command installs an executable and does not require an existing Go module. Ensure the Go binary directory (`GOBIN`, or `GOPATH/bin` by default) is on your PATH.
+
+Alternatively, download the matching Linux, macOS or Windows archive from [GitHub Releases](https://github.com/Kelcode-Dev/tooley-sdks/releases) once available. Verify the archive against `SHA256SUMS` and its GitHub build provenance before extracting it. With GitHub CLI, for example (adjust the filename and version to match the release):
+
+```sh
+gh attestation verify tooley-v0.1.0-linux-amd64.tar.gz \
+  --repo Kelcode-Dev/tooley-sdks \
+  --signer-workflow Kelcode-Dev/tooley-sdks/.github/workflows/cli-ci.yaml \
+  --source-ref refs/tags/packages/cli/v0.1.0 --deny-self-hosted-runners
+```
 
 ## Authentication
 

@@ -20,7 +20,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.run_tests == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +49,10 @@ jobs:
       - name: Scan reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - run: python3 scripts/test_package.py
+        if: matrix.go != '1.26.x'
+      - run: python3 scripts/test_package.py --release-archives
+        if: matrix.go == '1.26.x'
+      - run: python3 ../../scripts/test_cli_release.py
   required:
     name: cli-ci-required
     if: ${{ always() }}
@@ -74,7 +78,14 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/cli/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
     needs: [test, required]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      source_sha: ${{ steps.build.outputs.source_sha }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,71 +96,51 @@ jobs:
           go-version: '1.26.x'
           check-latest: true
           cache: false
-      - name: Verify release tag and public CLI module
-        env:
-          GOENV: 'off'
-          GOPROXY: https://proxy.golang.org
-          GOSUMDB: sum.golang.org
-          GOPRIVATE: ''
-          GONOPROXY: ''
-          GONOSUMDB: ''
-          GOFLAGS: ''
+      - name: Verify public module and build standalone archives
+        id: build
         run: |
           version="${GITHUB_REF_NAME#packages/cli/}"
-          [[ "$version" =~ ^v[01]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
-          git merge-base --is-ancestor HEAD origin/main
-          test "$(grep -m 1 '^## ' packages/cli/CHANGELOG.md)" = "## ${version#v}"
-          module=github.com/Kelcode-Dev/tooley-sdks/packages/cli
-          root="$PWD/packages/cli"
-          work="$(mktemp -d)"
-          export GOMODCACHE="$work/cache" GOBIN="$work/bin"
-          cd "$work"
-          go mod download -json "$module@$version" > metadata.json
-          ROOT="$root" MODULE="$module" VERSION="$version" python3 - <<'PY'
-          import json, os, pathlib, subprocess, zipfile
-          root = pathlib.Path(os.environ["ROOT"])
-          prefix = os.environ["MODULE"] + "@" + os.environ["VERSION"] + "/"
-          meta = json.load(open("metadata.json"))
-          assert meta["Sum"] and meta["GoModSum"]
-          files = subprocess.check_output(["git", "ls-files", "-z", "--", "."], cwd=root).decode().strip("\0").split("\0")
-          with zipfile.ZipFile(meta["Zip"]) as archive:
-              assert set(archive.namelist()) == {prefix + p for p in files}
-              for p in files:
-                  assert archive.read(prefix + p) == (root / p).read_bytes()
-          assert pathlib.Path(meta["GoMod"]).read_bytes() == (root / "go.mod").read_bytes()
-          PY
-          go install "$module/cmd/tooley@$version"
-          "$GOBIN/tooley" version | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"] == sys.argv[1]' "$version"
-          test ! -e go.mod
-      - name: Build standalone archives
-        working-directory: packages/cli
-        run: |
-          version="${GITHUB_REF_NAME#packages/cli/}"
-          mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
-            os="${target%/*}"
-            arch="${target#*/}"
-            name="tooley-${version}-${os}-${arch}"
-            work="$(mktemp -d)"
-            binary=tooley
-            if [ "$os" = windows ]; then binary=tooley.exe; fi
-            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-X main.releaseVersion=$version" -o "$work/$binary" ./cmd/tooley
-            cp LICENSE README.md "$work/"
-            if [ "$os" = windows ]; then
-              zip -j "dist/$name.zip" "$work/$binary" "$work/LICENSE" "$work/README.md"
-            else
-              tar -C "$work" -czf "dist/$name.tar.gz" "$binary" LICENSE README.md
-            fi
-            if [ "$target" = linux/amd64 ]; then
-              "$work/$binary" version | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"] == sys.argv[1]' "$version"
-            fi
-            rm -rf "$work"
-          done
-          (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS && sha256sum --check SHA256SUMS)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          python3 scripts/cli_release.py build --version "$version" --directory "$RUNNER_TEMP/cli-release"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Attest release bundle
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          name: tooley-cli-release-archives
-          path: packages/cli/dist/
+          subject-path: ${{ runner.temp }}/cli-release/*
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: tooley-cli-release-archives-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cli-release/
           if-no-files-found: error
           retention-days: 14
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/packages/cli/v') && github.repository == 'Kelcode-Dev/tooley-sdks'
+    needs: [release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cli-release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      attestations: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.release.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/cli-release
+      - name: Verify provenance and publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.release.outputs.source_sha }}
+        run: |
+          version="${GITHUB_REF_NAME#packages/cli/}"
+          python3 scripts/cli_release.py publish --version "$version" --commit "$SOURCE_SHA" --directory "$RUNNER_TEMP/cli-release"

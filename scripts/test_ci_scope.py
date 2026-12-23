@@ -17,6 +17,9 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(classify([b"README.md", b"CONTRIBUTING.md", b"docs/ARCHITECTURE.md"]), set())
         self.assertEqual(classify([b"packages/js/package.json", b"packages/go/go.mod"]), {"js", "go"})
         self.assertEqual(classify([b"packages/cli/go.mod"]), {"cli"})
+        for sdk in set(LANGUAGES) - {"cli"}:
+            with self.subTest(unrelated_sdk=sdk):
+                self.assertEqual(classify([f"packages/{sdk}/README.md".encode()]), {sdk})
         self.assertEqual(classify([b"packages/cli/go.sum", b"packages/go/client.go"]), {"cli", "go"})
         for shared in (b"contracts/openapi.json", b".github/workflows/go-ci.yaml", b"scripts/ci_scope.py",
                        b".devcontainer/Dockerfile", b"LICENSE", b"packages/new/tool", b"docs/build.py"):
@@ -67,6 +70,15 @@ class ScopeTests(unittest.TestCase):
                 docs_head = commit()
                 self.assertEqual(select("push", {"before": head, "after": docs_head},
                                         "refs/heads/main", docs_head, root)[0], set())
+                previous = docs_head
+                for language in (*sorted(ALL - {"cli"}), "cli"):
+                    put(f"packages/{language}/routing.txt")
+                    current = commit()
+                    self.assertEqual(select("push", {"before": previous, "after": current},
+                                            "refs/heads/main", current, root)[0], {language})
+                    self.assertEqual(select("pull_request", {"pull_request": {"base": {"sha": previous}}},
+                                            "refs/pull/1/merge", current, root)[0], {language})
+                    previous = current
 
 
 if __name__ == "__main__":

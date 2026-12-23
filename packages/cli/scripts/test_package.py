@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -82,6 +83,21 @@ def main():
         if (consumer / "go.mod").exists():
             raise SystemExit("Consumer was unexpectedly turned into a Go module")
         print("Tagged CLI archive, published SDK dependency and standalone go install passed")
+        if "--release-archives" in sys.argv:
+            # Exercise the production archive builder against the isolated tagged
+            # fixture, not a real release or a production wallet.
+            sys.path.insert(0, str(PACKAGE.parents[1] / "scripts"))
+            from cli_release import build_archives
+            sdk = json.loads(run("go", "mod", "download", "-json", SDK + "@" + sdk_version,
+                                 cwd=consumer, env=env))
+            archive_env = {**env, "GOPATH": str(consumer / "gopath"), "CGO_ENABLED": "0"}
+            archive_env.pop("GOBIN", None)
+            directory = root / "archives"
+            directory.mkdir()
+            build_archives(VERSION, sdk_version, result["api_contract"],
+                           {path: (PACKAGE / path).read_bytes() for path in FILES},
+                           directory, consumer, archive_env, downloaded["Sum"], sdk["Sum"])
+            print("All six standalone archive targets verified")
 
 
 if __name__ == "__main__":
