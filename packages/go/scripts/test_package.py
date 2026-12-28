@@ -14,7 +14,7 @@ REMOTE = 'https://github.com/Kelcode-Dev/tooley-sdks'
 VERSION = 'v0.0.0'
 FILES = {
     'go.mod', 'LICENSE', 'README.md', 'CHANGELOG.md', 'client.go', 'multipart.go',
-    'schema_generated.go', 'client_test.go', 'integration/main.go',
+    'schema_generated.go', 'client_test.go', 'device.go', 'device_test.go', 'integration/main.go',
     'integration/README.md', 'scripts/generate_types.py', 'scripts/test_package.py',
 }
 

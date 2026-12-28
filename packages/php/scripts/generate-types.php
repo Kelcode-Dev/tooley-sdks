@@ -8,7 +8,8 @@ $schemas = $document['components']['schemas'];
 
 function shape(array $schema, array $schemas): string
 {
-  foreach (['allOf', 'anyOf', 'oneOf', 'not', 'patternProperties', 'prefixItems', 'const'] as $unsupported) {
+  if (isset($schema['oneOf'])) return implode('|', array_map(static fn ($s) => shape($s, $schemas), $schema['oneOf']));
+  foreach (['allOf', 'anyOf', 'not', 'patternProperties', 'prefixItems', 'const'] as $unsupported) {
     if (array_key_exists($unsupported, $schema)) throw new RuntimeException("Unsupported schema keyword: $unsupported");
   }
   if (isset($schema['$ref'])) {

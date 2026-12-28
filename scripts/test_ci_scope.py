@@ -13,11 +13,11 @@ class ScopeTests(unittest.TestCase):
     def test_classification(self):
         for language in LANGUAGES:
             with self.subTest(language=language):
-                self.assertEqual(classify([f"packages/{language}/README.md".encode()]), {language})
+                self.assertEqual(classify([f"packages/{language}/README.md".encode()]), ({"go", "cli"} if language == "go" else {language}))
         self.assertEqual(classify([b"README.md", b"CONTRIBUTING.md", b"docs/ARCHITECTURE.md"]), set())
-        self.assertEqual(classify([b"packages/js/package.json", b"packages/go/go.mod"]), {"js", "go"})
+        self.assertEqual(classify([b"packages/js/package.json", b"packages/go/go.mod"]), {"js", "go", "cli"})
         self.assertEqual(classify([b"packages/cli/go.mod"]), {"cli"})
-        for sdk in set(LANGUAGES) - {"cli"}:
+        for sdk in set(LANGUAGES) - {"cli", "go"}:
             with self.subTest(unrelated_sdk=sdk):
                 self.assertEqual(classify([f"packages/{sdk}/README.md".encode()]), {sdk})
         self.assertEqual(classify([b"packages/cli/go.sum", b"packages/go/client.go"]), {"cli", "go"})
@@ -75,9 +75,9 @@ class ScopeTests(unittest.TestCase):
                     put(f"packages/{language}/routing.txt")
                     current = commit()
                     self.assertEqual(select("push", {"before": previous, "after": current},
-                                            "refs/heads/main", current, root)[0], {language})
+                                            "refs/heads/main", current, root)[0], ({"go", "cli"} if language == "go" else {language}))
                     self.assertEqual(select("pull_request", {"pull_request": {"base": {"sha": previous}}},
-                                            "refs/pull/1/merge", current, root)[0], {language})
+                                            "refs/pull/1/merge", current, root)[0], ({"go", "cli"} if language == "go" else {language}))
                     previous = current
 
 

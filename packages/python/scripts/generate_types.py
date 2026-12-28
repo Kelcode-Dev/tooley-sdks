@@ -33,7 +33,11 @@ def generate(document: dict) -> str:
         return name
 
     def expression(schema: dict, name: str) -> str:
-        unsupported = {"allOf", "anyOf", "oneOf", "not", "patternProperties", "prefixItems", "const"} & schema.keys()
+        if "oneOf" in schema:
+            if set(schema) - {"oneOf", "description"} or not schema["oneOf"]:
+                raise ValueError(f"Unsupported union at {name}")
+            return " | ".join(expression(option, name) for option in schema["oneOf"])
+        unsupported = {"allOf", "anyOf", "not", "patternProperties", "prefixItems", "const"} & schema.keys()
         if unsupported:
             raise ValueError(f"Unsupported schema at {name}: {unsupported}")
         if "$ref" in schema:

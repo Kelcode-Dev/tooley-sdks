@@ -121,31 +121,56 @@ def verify_module(data, files, version):
             require(archive.read(prefix + name) == content, "Public module source mismatch")
 
 
+# Explicitly reviewed runtime modules. Keep this list in sync with the
+# CLI manifest; release builds never accept local module replacements.
+KEYRING = "github.com/zalando/go-keyring"
+X_SYS = "golang.org/x/sys"
+WINCRED = "github.com/danieljoos/wincred"
+DBUS = "github.com/godbus/dbus/v5"
+DEPENDENCIES = {KEYRING: ("v0.2.9", False), X_SYS: ("v0.27.0", False),
+                WINCRED: ("v1.2.3", True), DBUS: ("v5.2.2", True)}
+
+
 def sdk_requirement(manifest):
     require(manifest["Module"]["Path"] == MODULE and not manifest.get("Replace") and not manifest.get("Exclude"),
             "Unexpected CLI module identity or replacement/exclusion")
     requirements = manifest.get("Require", [])
-    require(len(requirements) == 1 and requirements[0]["Path"] == SDK
-            and not requirements[0].get("Indirect") and VERSION.fullmatch(requirements[0]["Version"]),
-            "Expected one direct, stable Go SDK dependency")
-    return requirements[0]["Version"]
+    actual = {r["Path"]: (r["Version"], r.get("Indirect", False)) for r in requirements}
+    sdk = actual.pop(SDK, ("", True))
+    require(len(requirements) == len(DEPENDENCIES) + 1 and actual == DEPENDENCIES
+            and not sdk[1] and VERSION.fullmatch(sdk[0]),
+            "Unexpected CLI runtime dependency manifest")
+    return sdk[0]
 
 
-def verify_build_info(info, version, sdk_version, os_, arch, cli_sum=None, sdk_sum=None):
+def verify_build_info(info, version, sdk_version, os_, arch, cli_sum=None, sdk_sum=None, dependency_sums=None):
     main = info.get("Main", {})
     require(info.get("Path") == MODULE + "/cmd/tooley" and main.get("Path") == MODULE
             and main.get("Version") == version and not main.get("Replace"), "Embedded CLI module/version mismatch")
     deps = info.get("Deps") or []
-    require(len(deps) == 1 and deps[0].get("Path") == SDK and deps[0].get("Version") == sdk_version
-            and not deps[0].get("Replace"), "Embedded SDK dependency mismatch")
+    expected = {SDK: sdk_version, KEYRING: DEPENDENCIES[KEYRING][0], X_SYS: DEPENDENCIES[X_SYS][0]}
+    if os_ == "windows":
+        expected[WINCRED] = DEPENDENCIES[WINCRED][0]
+    elif os_ == "linux":
+        expected[DBUS] = DEPENDENCIES[DBUS][0]
+    require(len(deps) == len(expected) and {d.get("Path"): d.get("Version") for d in deps} == expected
+            and not any(d.get("Replace") for d in deps), "Embedded dependency mismatch")
     if cli_sum is not None:
-        require(main.get("Sum") == cli_sum and deps[0].get("Sum") == sdk_sum, "Embedded module checksum mismatch")
+        require(main.get("Sum") == cli_sum and next(d for d in deps if d["Path"] == SDK).get("Sum") == sdk_sum,
+                "Embedded module checksum mismatch")
+        require(dependency_sums is not None and all(
+            d.get("Sum") == dependency_sums.get((d["Path"], d["Version"]))
+            and bool(d.get("Sum")) for d in deps if d["Path"] != SDK), "Embedded dependency checksum mismatch")
     settings = {item["Key"]: item["Value"] for item in info["Settings"]}
     require(settings.get("GOOS") == os_ and settings.get("GOARCH") == arch
             and settings.get("CGO_ENABLED") == "0", "Incorrect binary target")
 
 
 def build_archives(version, sdk_version, contract, files, directory, work, env, cli_sum=None, sdk_sum=None):
+    sums = {}
+    for line in files["go.sum"].decode().splitlines():
+        path, pinned, checksum = line.split()
+        sums[path, pinned] = checksum
     for os_, arch in TARGETS:
         target_env = {**env, "GOOS": os_, "GOARCH": arch}
         run("go", "install", "-trimpath", f"{MODULE}/cmd/tooley@{version}", cwd=work, env=target_env)
@@ -155,10 +180,11 @@ def build_archives(version, sdk_version, contract, files, directory, work, env, 
             bin_dir = bin_dir / f"{os_}_{arch}"
         binary = bin_dir / name
         info = json.loads(output("go", "version", "-m", "-json", str(binary), cwd=work, env=env))
-        verify_build_info(info, version, sdk_version, os_, arch, cli_sum, sdk_sum)
+        verify_build_info(info, version, sdk_version, os_, arch, cli_sum, sdk_sum, sums)
         if (os_, arch) == ("linux", "amd64"):
             reported = json.loads(output(str(binary), "version", cwd=work, env=env))
-            require(reported == {"version": version, "sdk_version": sdk_version, "api_contract": contract},
+            require(reported == {"version": version, "sdk_version": sdk_version, "api_contract": contract,
+                                 "api_origin": "https://api.tooley.work", "verification_origin": "https://tooley.work"},
                     "Native CLI version report mismatch")
         staging = work / "archive"
         staging.mkdir()

@@ -19,6 +19,8 @@ def classify(paths):
         for language in LANGUAGES:
             if path.startswith(f"packages/{language}/".encode()):
                 selected.add(language)
+                if language == "go":
+                    selected.add("cli")
                 break
         else:
             # Contracts, workflows, shared scripts, licences and unknown paths.

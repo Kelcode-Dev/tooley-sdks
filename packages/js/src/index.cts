@@ -1,7 +1,7 @@
 import type { ToolParams, Tool, ToolList, JobSubmission, Job, OutputIndex, WalletBalance, WalletTransactions, CreditPackList, CheckoutRequest, CheckoutCreated, Purchase, RedeemRequest, RedeemResponse } from './schema.cjs';
 export type * from './schema.cjs';
 export const DEFAULT_API_ORIGIN = 'https://api.tooley.work';
-export const API_CONTRACT_VERSION = '1.3.0';
+export const API_CONTRACT_VERSION = '1.4.0';
 export interface ClientOptions {
   apiToken?: string;
   baseUrl?: string;

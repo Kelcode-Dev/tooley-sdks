@@ -1,7 +1,7 @@
 // Code generated from contracts/openapi.json; DO NOT EDIT.
 package tooley
 
-const APIContractVersion = "1.3.0"
+const APIContractVersion = "1.4.0"
 
 type CheckoutCreated struct {
 	PurchaseID  string `json:"purchase_id"`
@@ -27,6 +27,57 @@ type CreditPack struct {
 type CreditPackList struct {
 	Gateway  string       `json:"gateway"`
 	Packages []CreditPack `json:"packages"`
+}
+
+type DeviceAuthorisationClaim struct {
+	State    *DeviceAuthorisationClaimState    `json:"-"`
+	Approved *DeviceAuthorisationClaimApproved `json:"-"`
+}
+
+type DeviceAuthorisationClaimApproved struct {
+	Status       string   `json:"status"`
+	CredentialID string   `json:"credential_id"`
+	DeviceToken  string   `json:"device_token"`
+	WalletID     string   `json:"wallet_id"`
+	Scopes       []string `json:"scopes"`
+	Label        string   `json:"label"`
+	ExpiresAtMS  int64    `json:"expires_at_ms"`
+	CreatedAtMS  int64    `json:"created_at_ms"`
+}
+
+type DeviceAuthorisationClaimState struct {
+	Status    string `json:"status"`
+	IntervalS *int64 `json:"interval_s,omitempty"`
+}
+
+type DeviceAuthorisationStartRequest struct {
+	Label *string `json:"label,omitempty"`
+}
+
+type DeviceAuthorisationStarted struct {
+	GrantID         string `json:"grant_id"`
+	DeviceSecret    string `json:"device_secret"`
+	UserCode        string `json:"user_code"`
+	VerificationURL string `json:"verification_url"`
+	ExpiresAtMS     int64  `json:"expires_at_ms"`
+	IntervalS       int64  `json:"interval_s"`
+}
+
+type DeviceCredentialRevoke struct {
+	Revoked      bool   `json:"revoked"`
+	CredentialID string `json:"credential_id"`
+}
+
+type DeviceCredentialStatus struct {
+	CredentialID  string   `json:"credential_id"`
+	WalletID      string   `json:"wallet_id"`
+	Scopes        []string `json:"scopes"`
+	Label         string   `json:"label"`
+	CreatedAtMS   int64    `json:"created_at_ms"`
+	ExpiresAtMS   int64    `json:"expires_at_ms"`
+	State         string   `json:"state"`
+	RevokedReason string   `json:"revoked_reason"`
+	LastUsedMS    *int64   `json:"last_used_ms,omitempty"`
 }
 
 type ErrorResponse struct {

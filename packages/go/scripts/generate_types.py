@@ -24,9 +24,21 @@ def generate(contract):
 
     def type_for(schema, name, optional=False):
         supported = {'type', '$ref', 'properties', 'required', 'additionalProperties', 'items',
-                     'description', 'enum', 'format', 'maxItems', 'contentMediaType'}
+                     'description', 'enum', 'format', 'maxItems', 'maxLength', 'contentMediaType', 'oneOf'}
         if set(schema) - supported:
             raise ValueError(f'Unsupported schema keywords in {name}: {set(schema) - supported}')
+        if 'oneOf' in schema:
+            if set(schema) - {'oneOf', 'description'} or optional:
+                raise ValueError(f'Unsupported union in {name}')
+            fields = []
+            for option in schema['oneOf']:
+                ref = option.get('$ref', '')
+                target = ref.rsplit('/', 1)[-1]
+                if set(option) != {'$ref'} or not ref.startswith('#/components/schemas/') or target not in names or not target.startswith(name):
+                    raise ValueError(f'Unsupported union member in {name}')
+                fields.append(f'\t{target[len(name):]} *{names[target]} `json:"-"`')
+            declarations[name] = 'struct {\n' + '\n'.join(fields) + '\n}'
+            return name
         if '$ref' in schema:
             ref = schema['$ref']
             if not ref.startswith('#/components/schemas/') or ref.split('/')[-1] not in names:
@@ -43,7 +55,7 @@ def generate(contract):
             kind = next(t for t in kind if t != 'null')
         if 'enum' in schema and (kind not in ('string', 'integer') or not schema['enum']):
             raise ValueError(f'Unsupported enum in {name}')
-        if 'format' in schema and schema['format'] not in ('email', 'binary'):
+        if 'format' in schema and schema['format'] not in ('email', 'binary', 'uri'):
             raise ValueError(f'Unsupported format in {name}')
         if kind == 'object' and 'properties' in schema:
             if name in declarations:

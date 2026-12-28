@@ -1,7 +1,7 @@
 # Generated from contracts/openapi.json. Do not edit.
 from typing import Any, Literal, NotRequired, TypedDict
 
-API_CONTRACT_VERSION = '1.3.0'
+API_CONTRACT_VERSION = '1.4.0'
 
 ToolParams = dict[str, Any]
 
@@ -200,6 +200,55 @@ class RedeemRequest(TypedDict):
 class RedeemResponse(TypedDict):
     api_token: str
     wallet_id: str
+    credential_id: str
+
+
+class DeviceAuthorisationStartRequest(TypedDict):
+    label: NotRequired[str]
+
+
+class DeviceAuthorisationStarted(TypedDict):
+    grant_id: str
+    device_secret: str
+    user_code: str
+    verification_url: str
+    expires_at_ms: int
+    interval_s: int
+
+
+class DeviceAuthorisationClaimState(TypedDict):
+    status: Literal['pending', 'consumed', 'denied', 'expired', 'invalidated', 'unknown']
+    interval_s: NotRequired[int]
+
+
+class DeviceAuthorisationClaimApproved(TypedDict):
+    status: Literal['approved']
+    credential_id: str
+    device_token: str
+    wallet_id: str
+    scopes: list[str]
+    label: str
+    expires_at_ms: int
+    created_at_ms: int
+
+
+DeviceAuthorisationClaim = DeviceAuthorisationClaimState | DeviceAuthorisationClaimApproved
+
+
+class DeviceCredentialStatus(TypedDict):
+    credential_id: str
+    wallet_id: str
+    scopes: list[str]
+    label: str
+    created_at_ms: int
+    expires_at_ms: int
+    state: Literal['active', 'revoked', 'expired']
+    revoked_reason: str
+    last_used_ms: NotRequired[int]
+
+
+class DeviceCredentialRevoke(TypedDict):
+    revoked: bool
     credential_id: str
 
 

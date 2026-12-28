@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Contract 1.4.0 and delegated device authorisation methods with strict claim-state decoding
+
 ## 0.1.0
 
 - Standard-library Go client for commercial API 1.3.0

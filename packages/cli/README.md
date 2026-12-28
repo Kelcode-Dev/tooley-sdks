@@ -6,7 +6,7 @@ Go 1.26 or later is required to build from source.
 
 ## Install
 
-For development, from `packages/cli` in a trusted checkout:
+For development, after configuring the workspace described below, from `packages/cli` in a trusted checkout:
 
 ```sh
 go install ./cmd/tooley
@@ -31,14 +31,31 @@ gh attestation verify tooley-v0.1.0-linux-amd64.tar.gz \
 
 ## Authentication
 
-Set `TOOLEY_API_TOKEN` securely in the environment for protected operations. Public catalogue discovery and credit pack listing do not require or send a token. No credentials are accepted via CLI flags, written to disk or logged. Browser-based authentication and persistent CLI-specific credentials are not implemented.
+Run `tooley auth` to open the verification page. Enter the displayed user code and approve the request. For headless environments use `tooley auth --no-browser`. `tooley auth status` checks the stored credential; `tooley auth logout` revokes it remotely before removing it locally. Credentials expire after 30 days and are not refreshed automatically. A failed or ambiguous claim must not be retried; inspect Manage Credits before starting again.
 
-The default API origin is `https://api.tooley.work`. For trusted test environments only, set `TOOLEY_API_URL` to an HTTPS origin. This also changes where authenticated requests send your token. The SDK enforces TLS and disables redirects and environment proxies. Set `TOOLEY_REQUEST_TIMEOUT` to a positive Go duration to override the SDK's 60-second per-request timeout, including downloads.
+By default credentials are stored in the OS keyring (Secret Service, macOS Keychain or Windows Credential Manager), keyed by the exact API origin. On Linux/macOS, explicitly select `TOOLEY_CREDENTIAL_STORE=file` for an owner-only file under the OS configuration directory's `tooley/` subdirectory. The file is not encrypted; insecure permissions, symlinks and unsupported platforms are refused. Keep the selected store consistent for all commands. No silent fallback is performed. Do not run simultaneous authentication or logout operations for the same origin.
+
+An explicit `TOOLEY_API_TOKEN` overrides stored authentication for protected operations and is never persisted. Unset it before device authorisation or logout. Public operations remain anonymous. No credentials are accepted in CLI flags. 
+
+Production origins are `https://api.tooley.work` and `https://tooley.work`. Runtime URL overrides are rejected. For a trusted development checkout, create a Go workspace at the repository root (if one does not already exist), and build a separate binary:
+
+```sh
+go work init ./packages/go ./packages/cli
+cd packages/cli
+go build -ldflags '-X main.apiOrigin=https://tooley-api.gizzmoshifu.uk -X main.verificationOrigin=https://tooley.gizzmoshifu.uk' -o tooley-dev ./cmd/tooley
+```
+
+Do not commit the workspace or development binary. Development builds require `TOOLEY_API_TOKEN_ORIGIN` to match the compiled API origin when an explicit environment token is used. Use a token issued for that environment only. `tooley version` reports both compiled origins. Set `TOOLEY_REQUEST_TIMEOUT` to a positive Go duration to adjust the per-request timeout.
+
+The development workspace uses the checkout's SDK before its independent release. Before tagging the CLI, publish the matching Go SDK version and run `GOWORK=off go mod tidy` in `packages/cli` to record its public module checksums.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
+| `tooley auth [--no-browser]` | Authorise a device |
+| `tooley auth status` | Check credential status |
+| `tooley auth logout` | Revoke and remove the credential |
 | `tooley tools list` | Discover the current published API catalogue |
 | `tooley tools describe SLUG` | Inspect parameters, file rules, price and retention |
 | `tooley tools submit SLUG` | Submit once; return the job ID |

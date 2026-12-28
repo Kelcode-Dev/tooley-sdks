@@ -25,11 +25,11 @@ func fixture(t *testing.T, handler http.HandlerFunc) (cli, *bytes.Buffer, *bytes
 	t.Cleanup(s.Close)
 	var out, errOut bytes.Buffer
 	env := map[string]string{"TOOLEY_API_TOKEN": "tfk-private-test", "TOOLEY_IDEMPOTENCY_KEY": "persisted-key"}
-	c := cli{strings.NewReader(""), &out, &errOut, func(k string) string { return env[k] }, func(cfg tooley.Config) (api, error) {
+	c := cli{in: strings.NewReader(""), out: &out, errOut: &errOut, env: func(k string) string { return env[k] }, newClient: func(cfg tooley.Config) (api, error) {
 		cfg.BaseURL = s.URL
 		cfg.Transport = s.Client().Transport
 		return tooley.NewClient(cfg)
-	}}
+	}, storeFactory: func(string, string) (credentialStore, error) { return &memoryStore{}, nil }}
 	return c, &out, &errOut, env
 }
 

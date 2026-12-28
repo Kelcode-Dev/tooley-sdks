@@ -1,6 +1,6 @@
 # Tooley Go SDK
 
-Official Go client for the Tooley commercial API (contract 1.3.0). Requires Go 1.26 or later. No third-party runtime dependencies.
+Official Go client for the Tooley commercial API (contract 1.4.0). Requires Go 1.26 or later. No third-party runtime dependencies.
 
 The module is `github.com/Kelcode-Dev/tooley-sdks/packages/go`, imported as `tooley`.
 
@@ -55,3 +55,5 @@ python3 scripts/test_package.py
 ```
 
 Use `python3 scripts/generate_types.py` to regenerate types from the authoritative snapshot. The packaging test uses an isolated local Git repository and a synthetic version; no public registry credentials or network are required. Release tags are validated against the public Go module proxy and checksum database before a GitHub Release is announced. Live integration is separate and opt-in; see [integration/README.md](integration/README.md).
+
+Device authorisation methods: `StartDeviceAuthorisation`, `ClaimDeviceAuthorisation`, `GetDeviceCredentialStatus` and `RevokeDeviceCredential`. Keep the grant secret in memory; never retry an ambiguous claim or log the returned device token. Poll only pending or explicit rate-limited responses.

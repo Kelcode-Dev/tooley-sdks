@@ -37,21 +37,36 @@ jobs:
           go-version: ${{ matrix.go }}
           cache: false
           check-latest: true
+      - name: Use checkout SDK for non-CLI-release tests
+        if: "!startsWith(github.ref, 'refs/tags/packages/cli/')"
+        run: |
+          cp go.mod "$RUNNER_TEMP/cli-go.mod"
+          cp go.sum "$RUNNER_TEMP/cli-go.sum"
+          go mod edit -replace github.com/Kelcode-Dev/tooley-sdks/packages/go=../go
+          go mod tidy
       - name: Check formatting, modules and lockfile
         run: |
           test -z "$(gofmt -l .)"
           go mod verify
           go mod tidy -diff
-          test "$(go list -m all | wc -l)" -eq 2
-          go list -m all | grep -E '^github\.com/Kelcode-Dev/tooley-sdks/packages/go v[01]\.[0-9]+\.[0-9]+$'
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - name: Scan reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-      - run: python3 scripts/test_package.py
-        if: matrix.go != '1.26.x'
-      - run: python3 scripts/test_package.py --release-archives
-        if: matrix.go == '1.26.x'
+      - name: Restore original module before isolated packaging
+        if: "!startsWith(github.ref, 'refs/tags/packages/cli/')"
+        run: |
+          cp "$RUNNER_TEMP/cli-go.mod" go.mod
+          cp "$RUNNER_TEMP/cli-go.sum" go.sum
+      - name: Test standalone tagged module and cross-platform archives
+        env:
+          LOCAL_SDK: ${{ !startsWith(github.ref, 'refs/tags/packages/cli/') }}
+          GO_VERSION: ${{ matrix.go }}
+        run: |
+          args=()
+          if [ "$LOCAL_SDK" = true ]; then args+=(--local-sdk); fi
+          if [ "$GO_VERSION" = 1.26.x ]; then args+=(--release-archives); fi
+          python3 scripts/test_package.py "${args[@]}"
       - run: python3 ../../scripts/test_cli_release.py
   required:
     name: cli-ci-required

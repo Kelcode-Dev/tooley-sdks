@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const spec = JSON.parse(readFileSync(new URL('../../../contracts/openapi.json', import.meta.url), 'utf8'));
 const output = new URL('../src/schema.cts', import.meta.url);
 function type(s) {
+  if (s.oneOf) return s.oneOf.map(type).join(' | ');
   if (s.$ref) {
     const prefix = '#/components/schemas/';
     if (!s.$ref.startsWith(prefix)) throw new Error('Unsupported reference');

@@ -22,9 +22,16 @@ namespace Kelcode\Tooley;
  * @phpstan-type Purchase array{purchase_id: string, state: 'created'|'paid'|'fulfilled'|'failed'|'refunded', credits: int, retrieval_link?: string, email_state?: 'sent'|'failed'|'unknown', note?: string}
  * @phpstan-type RedeemRequest array{retrieval_id: string, secret: string}
  * @phpstan-type RedeemResponse array{api_token: string, wallet_id: string, credential_id: string}
+ * @phpstan-type DeviceAuthorisationStartRequest array{label?: string}
+ * @phpstan-type DeviceAuthorisationStarted array{grant_id: string, device_secret: string, user_code: string, verification_url: string, expires_at_ms: int, interval_s: int}
+ * @phpstan-type DeviceAuthorisationClaim DeviceAuthorisationClaimState|DeviceAuthorisationClaimApproved
+ * @phpstan-type DeviceAuthorisationClaimState array{status: 'pending'|'consumed'|'denied'|'expired'|'invalidated'|'unknown', interval_s?: int}
+ * @phpstan-type DeviceAuthorisationClaimApproved array{status: 'approved', credential_id: string, device_token: string, wallet_id: string, scopes: list<string>, label: string, expires_at_ms: int, created_at_ms: int}
+ * @phpstan-type DeviceCredentialStatus array{credential_id: string, wallet_id: string, scopes: list<string>, label: string, created_at_ms: int, expires_at_ms: int, state: 'active'|'revoked'|'expired', revoked_reason: string, last_used_ms?: int}
+ * @phpstan-type DeviceCredentialRevoke array{revoked: bool, credential_id: string}
  * @phpstan-type Error array{code: string, message: string}
  */
 final class Schema
 {
-  public const API_CONTRACT_VERSION = '1.3.0';
+  public const API_CONTRACT_VERSION = '1.4.0';
 }

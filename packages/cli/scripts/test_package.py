@@ -16,7 +16,9 @@ VERSION = "v0.0.0"
 FILES = {
     ".gitignore", "CHANGELOG.md", "LICENSE", "README.md", "go.mod", "go.sum",
     "cmd/tooley/main.go", "cmd/tooley/main_test.go", "cmd/tooley/output.go",
-    "scripts/test_package.py",
+    "scripts/test_package.py", "cmd/tooley/auth.go", "cmd/tooley/auth_test.go",
+    "cmd/tooley/credential.go", "cmd/tooley/credential_file_unix.go",
+    "cmd/tooley/credential_file_other.go", "cmd/tooley/credential_file_unix_test.go",
 }
 
 
@@ -41,6 +43,15 @@ def main():
             if (PACKAGE / path).is_symlink():
                 raise SystemExit("Unexpected symlink in CLI module")
             shutil.copyfile(PACKAGE / path, target)
+        local_sdk = "--local-sdk" in sys.argv
+        if local_sdk:
+            sdk_dir = PACKAGE.parent / "go"
+            for path in run("git", "ls-files", "--", ".", cwd=sdk_dir).splitlines():
+                target = repo / "packages/go" / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if (sdk_dir / path).is_symlink():
+                    raise SystemExit("Unexpected SDK symlink")
+                shutil.copyfile(sdk_dir / path, target)
         git_env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1",
                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_COUNT": "0",
                    "GIT_TERMINAL_PROMPT": "0"}
@@ -49,6 +60,8 @@ def main():
         run("git", "-c", "user.name=CLI package test", "-c", "user.email=test@example.invalid",
             "commit", "--no-gpg-sign", "--quiet", "-m", "Synthetic package", cwd=repo, env=git_env)
         run("git", "tag", "packages/cli/" + VERSION, cwd=repo, env=git_env)
+        if local_sdk:
+            run("git", "tag", "packages/go/" + sdk_version, cwd=repo, env=git_env)
         consumer = root / "consumer"
         consumer.mkdir()
         # Only the isolated synthetic CLI module is exempt from public checksums.
@@ -60,6 +73,8 @@ def main():
                "GOBIN": str(root / "bin"), "GIT_CONFIG_COUNT": "1",
                "GIT_CONFIG_KEY_0": f"url.{repo.as_uri()}.insteadOf", "GIT_CONFIG_VALUE_0": REMOTE,
                "GIT_ALLOW_PROTOCOL": "file"}
+        if local_sdk:
+            env["GONOPROXY"] = env["GONOSUMDB"] = MODULE + "," + SDK
         downloaded = json.loads(run("go", "mod", "download", "-json", MODULE + "@" + VERSION,
                                     cwd=consumer, env=env))
         prefix = MODULE + "@" + VERSION + "/"
@@ -82,7 +97,7 @@ def main():
             raise SystemExit("Installed CLI help is invalid")
         if (consumer / "go.mod").exists():
             raise SystemExit("Consumer was unexpectedly turned into a Go module")
-        print("Tagged CLI archive, published SDK dependency and standalone go install passed")
+        print("Tagged CLI archive, SDK dependency and standalone go install passed")
         if "--release-archives" in sys.argv:
             # Exercise the production archive builder against the isolated tagged
             # fixture, not a real release or a production wallet.

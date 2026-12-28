@@ -63,10 +63,15 @@ class ReleaseTests(unittest.TestCase):
     def test_build_metadata(self):
         info = {"Path": release.MODULE + "/cmd/tooley",
                 "Main": {"Path": release.MODULE, "Version": VERSION, "Sum": "cli"},
-                "Deps": [{"Path": release.SDK, "Version": "v0.2.0", "Sum": "sdk"}],
+                "Deps": [{"Path": release.SDK, "Version": "v0.2.0", "Sum": "sdk"}] +
+                        [{"Path": path, "Version": release.DEPENDENCIES[path][0], "Sum": "dep"}
+                         for path in (release.KEYRING, release.X_SYS, release.WINCRED)],
                 "Settings": [{"Key": k, "Value": v} for k, v in
                              {"GOOS": "windows", "GOARCH": "arm64", "CGO_ENABLED": "0"}.items()]}
-        release.verify_build_info(info, VERSION, "v0.2.0", "windows", "arm64", "cli", "sdk")
+        sums = {(path, version): "dep" for path, (version, _) in release.DEPENDENCIES.items()}
+        release.verify_build_info(info, VERSION, "v0.2.0", "windows", "arm64", "cli", "sdk", sums)
+        with self.assertRaises(ValueError):
+            release.verify_build_info(info, VERSION, "v0.2.0", "windows", "arm64", "cli", "sdk", {})
         with self.assertRaises(ValueError):
             release.verify_build_info(info, VERSION, "v0.2.0", "linux", "arm64")
         with self.assertRaises(ValueError):

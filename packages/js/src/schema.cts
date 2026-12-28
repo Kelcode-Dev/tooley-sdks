@@ -1,5 +1,5 @@
 // Generated from contracts/openapi.json. Do not edit.
-// API 1.3.0
+// API 1.4.0
 export type ToolParams = Record<string, unknown>;
 export type ToolInput = { "files": { "min": number; "max": number; "max_bytes": number; "content_types": Array<string>; }; "params": Record<string, unknown>; "text"?: ToolTextCap; };
 export type ToolTextCap = { "max_bytes": number; };
@@ -18,4 +18,11 @@ export type CheckoutCreated = { "purchase_id": string; "checkout_url": string; "
 export type Purchase = { "purchase_id": string; "state": "created" | "paid" | "fulfilled" | "failed" | "refunded"; "credits": number; "retrieval_link"?: string; "email_state"?: "sent" | "failed" | "unknown"; "note"?: string; };
 export type RedeemRequest = { "retrieval_id": string; "secret": string; };
 export type RedeemResponse = { "api_token": string; "wallet_id": string; "credential_id": string; };
+export type DeviceAuthorisationStartRequest = { "label"?: string; };
+export type DeviceAuthorisationStarted = { "grant_id": string; "device_secret": string; "user_code": string; "verification_url": string; "expires_at_ms": number; "interval_s": number; };
+export type DeviceAuthorisationClaim = DeviceAuthorisationClaimState | DeviceAuthorisationClaimApproved;
+export type DeviceAuthorisationClaimState = { "status": "pending" | "consumed" | "denied" | "expired" | "invalidated" | "unknown"; "interval_s"?: number; };
+export type DeviceAuthorisationClaimApproved = { "status": "approved"; "credential_id": string; "device_token": string; "wallet_id": string; "scopes": Array<string>; "label": string; "expires_at_ms": number; "created_at_ms": number; };
+export type DeviceCredentialStatus = { "credential_id": string; "wallet_id": string; "scopes": Array<string>; "label": string; "created_at_ms": number; "expires_at_ms": number; "state": "active" | "revoked" | "expired"; "revoked_reason": string; "last_used_ms"?: number; };
+export type DeviceCredentialRevoke = { "revoked": boolean; "credential_id": string; };
 export type ApiErrorBody = { "code": string; "message": string; };

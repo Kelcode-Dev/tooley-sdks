@@ -22,6 +22,9 @@ import (
 const usage = `Tooley CLI
 
 Usage:
+  tooley auth [--no-browser] [--label NAME] [--replace]
+  tooley auth status
+  tooley auth logout
   tooley tools list
   tooley tools describe SLUG
   tooley tools run SLUG [--file PATH ...] [--params JSON | --params-file PATH|-]
@@ -40,7 +43,8 @@ Usage:
   tooley version
   tooley help
 
-Protected operations require TOOLEY_API_TOKEN. Submissions use an explicit
+Protected operations use a stored device credential or TOOLEY_API_TOKEN.
+Submissions use an explicit
 idempotency key (flag or TOOLEY_IDEMPOTENCY_KEY) or a generated UUIDv4.
 JSON results go to stdout; diagnostics go to stderr. Files are never overwritten.
 `
@@ -60,15 +64,18 @@ type api interface {
 }
 
 type cli struct {
-	in          io.Reader
-	out, errOut io.Writer
-	env         func(string) string
-	newClient   func(tooley.Config) (api, error)
+	in           io.Reader
+	out, errOut  io.Writer
+	env          func(string) string
+	newClient    func(tooley.Config) (api, error)
+	storeFactory func(string, string) (credentialStore, error)
+	openBrowser  func(context.Context, string) error
+	waitPoll     func(context.Context, time.Duration) error
 }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	c := cli{os.Stdin, os.Stdout, os.Stderr, os.Getenv, func(cfg tooley.Config) (api, error) {
+	c := cli{in: os.Stdin, out: os.Stdout, errOut: os.Stderr, env: os.Getenv, newClient: func(cfg tooley.Config) (api, error) {
 		return tooley.NewClient(cfg)
 	}}
 	code := c.run(ctx, os.Args[1:])
@@ -142,28 +149,64 @@ func sdkVersion(info *debug.BuildInfo) string {
 	return "(unknown)"
 }
 
-func (c cli) client(protected bool) (api, int) {
-	token := c.env("TOOLEY_API_TOKEN")
-	if protected && token == "" {
-		return nil, c.badUsage("Set TOOLEY_API_TOKEN for authenticated requests.")
+func (c cli) config(token string) (tooley.Config, int) {
+	if c.env("TOOLEY_API_URL") != "" {
+		return tooley.Config{}, c.badUsage("Runtime API URL overrides are not supported. Use a development build.")
 	}
-	if !protected {
-		token = ""
+	cfg := tooley.Config{APIToken: token, BaseURL: apiOrigin}
+	if !validOrigin(apiOrigin) || !validOrigin(verificationOrigin) {
+		return cfg, c.badUsage("Invalid compiled Tooley origins.")
 	}
-	cfg := tooley.Config{APIToken: token, BaseURL: c.env("TOOLEY_API_URL")}
 	if value := c.env("TOOLEY_REQUEST_TIMEOUT"); value != "" {
 		d, err := time.ParseDuration(value)
 		if err != nil || d <= 0 {
-			return nil, c.badUsage("Invalid TOOLEY_REQUEST_TIMEOUT.")
+			return cfg, c.badUsage("Invalid TOOLEY_REQUEST_TIMEOUT.")
 		}
 		cfg.Timeout = d
 	}
+	return cfg, 0
+}
+
+func (c cli) clientWithToken(token string) (api, int) {
+	cfg, code := c.config(token)
+	if code != 0 {
+		return nil, code
+	}
 	client, err := c.newClient(cfg)
 	if err != nil {
-		c.diagnostic("Invalid Tooley client configuration. Use a trusted HTTPS origin and valid token.")
+		c.diagnostic("Invalid Tooley client configuration.")
 		return nil, 2
 	}
 	return client, 0
+}
+
+func (c cli) client(protected bool) (api, int) {
+	token := ""
+	if protected {
+		var code int
+		token, code = c.environmentToken()
+		if code != 0 {
+			return nil, code
+		}
+		if token == "" {
+			store, err := c.credentials()
+			if err != nil {
+				return nil, c.authStorageError()
+			}
+			record, err := store.load()
+			if errors.Is(err, errNoCredential) {
+				return nil, c.badUsage("Run tooley auth or set TOOLEY_API_TOKEN.")
+			}
+			if err != nil || !record.valid(apiOrigin) {
+				return nil, c.authStorageError()
+			}
+			if record.ExpiresAtMS <= time.Now().UnixMilli() {
+				return nil, c.badUsage("Device credential has expired. Run tooley auth --replace.")
+			}
+			token = record.Token
+		}
+	}
+	return c.clientWithToken(token)
 }
 
 func flags() *flag.FlagSet {
@@ -183,7 +226,10 @@ func (c cli) run(ctx context.Context, args []string) int {
 	}
 	if len(args) == 1 && (args[0] == "version" || args[0] == "--version") {
 		info, _ := debug.ReadBuildInfo()
-		return c.emit(map[string]string{"version": version(), "sdk_version": sdkVersion(info), "api_contract": tooley.APIContractVersion})
+		return c.emit(map[string]string{"version": version(), "sdk_version": sdkVersion(info), "api_contract": tooley.APIContractVersion, "api_origin": apiOrigin, "verification_origin": verificationOrigin})
+	}
+	if args[0] == "auth" {
+		return c.auth(ctx, args[1:])
 	}
 	if len(args) < 2 {
 		return c.badUsage("Unknown command.")
