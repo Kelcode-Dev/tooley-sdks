@@ -46,3 +46,53 @@ func TestFileCredentialStore(t *testing.T) {
 		t.Fatal("accepted symlink credential")
 	}
 }
+
+func TestBackendPreferenceFile(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := fileStore{apiOrigin, dir}
+	other := fileStore{"https://different.example", dir}
+	if got, err := s.loadBackend(); got != "" || err != nil {
+		t.Fatal("unexpected initial preference")
+	}
+	if err := s.saveBackend("file"); err != nil {
+		t.Fatal(err)
+	}
+	reopened := fileStore{apiOrigin, dir}
+	if got, err := reopened.loadBackend(); got != "file" || err != nil {
+		t.Fatal("preference did not persist")
+	}
+	if got, err := other.loadBackend(); got != "" || err != nil {
+		t.Fatal("preference crossed origins")
+	}
+	path := filepath.Join(dir, "tooley", s.backendName())
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("preference is not private")
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.loadBackend(); err == nil || s.saveBackend("keyring") == nil {
+		t.Fatal("accepted insecure preference")
+	}
+	if err := os.Chmod(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("unknown"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.loadBackend(); err == nil || s.saveBackend("keyring") == nil {
+		t.Fatal("accepted invalid preference")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "missing"), path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.loadBackend(); err == nil || s.saveBackend("keyring") == nil {
+		t.Fatal("accepted symlink preference")
+	}
+}

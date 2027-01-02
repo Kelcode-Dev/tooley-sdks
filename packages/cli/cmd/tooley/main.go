@@ -64,13 +64,15 @@ type api interface {
 }
 
 type cli struct {
-	in           io.Reader
-	out, errOut  io.Writer
-	env          func(string) string
-	newClient    func(tooley.Config) (api, error)
-	storeFactory func(string, string) (credentialStore, error)
-	openBrowser  func(context.Context, string) error
-	waitPoll     func(context.Context, time.Duration) error
+	in                io.Reader
+	out, errOut       io.Writer
+	env               func(string) string
+	newClient         func(tooley.Config) (api, error)
+	storeFactory      func(string, string) (credentialStore, error)
+	preferenceFactory func(string) (backendPreference, error)
+	interactive       func() bool
+	openBrowser       func(context.Context, string) error
+	waitPoll          func(context.Context, time.Duration) error
 }
 
 func main() {
@@ -189,7 +191,7 @@ func (c cli) client(protected bool) (api, int) {
 			return nil, code
 		}
 		if token == "" {
-			store, err := c.credentials()
+			store, _, err := c.credentials()
 			if err != nil {
 				return nil, c.authStorageError()
 			}

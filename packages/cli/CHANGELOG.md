@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Browser and headless device authorisation, status and remote revocation
-- Origin-bound OS credential storage and explicit POSIX file fallback
+- Origin-bound OS credential storage, persistent backend selection and consent-based POSIX file fallback
 - Compiled API and portal origins; environment token support retained
 
 ## 0.1.0

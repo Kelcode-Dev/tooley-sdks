@@ -60,7 +60,7 @@ func (c cli) deviceClient(token string) (deviceAPI, int) {
 }
 
 func (c cli) authStorageError() int {
-	c.diagnostic("Credential storage is unavailable or unsafe. Configure the OS credential store, or explicitly select a supported file store with TOOLEY_CREDENTIAL_STORE=file.")
+	c.diagnostic("Credential storage is unavailable or unsafe. Check the selected store. For first-time non-interactive authorisation, explicitly set TOOLEY_CREDENTIAL_STORE=file on supported systems.")
 	return 1
 }
 
@@ -88,11 +88,7 @@ func (c cli) auth(ctx context.Context, args []string) int {
 	if c.env("TOOLEY_API_TOKEN") != "" {
 		return c.badUsage("Unset TOOLEY_API_TOKEN before authorising a device.")
 	}
-	store, err := c.credentials()
-	if err != nil {
-		return c.authStorageError()
-	}
-	old, err := store.load()
+	store, backend, old, err := c.authorisationStore()
 	if err == nil {
 		if !old.valid(apiOrigin) {
 			return c.authStorageError()
@@ -157,7 +153,7 @@ func (c cli) auth(ctx context.Context, args []string) int {
 				c.diagnostic("A device may have been issued but could not be stored. Revoke it in Manage Credits before starting again.")
 				return 1
 			}
-			return c.emit(authReport{Source: "stored", State: "active", ExpiresAtMS: record.ExpiresAtMS})
+			return c.emit(authReport{Source: "stored", Backend: backend, State: "active", ExpiresAtMS: record.ExpiresAtMS})
 		}
 		if claim.State == nil || claim.State.Status != "pending" {
 			c.diagnostic("Authorisation ended without a credential. Inspect Manage Credits before starting again.")
@@ -206,6 +202,7 @@ func launchBrowser(ctx context.Context, target string) error {
 
 type authReport struct {
 	Source      string `json:"source"`
+	Backend     string `json:"backend,omitempty"`
 	State       string `json:"state"`
 	ExpiresAtMS int64  `json:"expires_at_ms,omitempty"`
 }
@@ -217,18 +214,18 @@ func (c cli) authInspect(ctx context.Context, logout bool) int {
 		}
 		return c.emit(authReport{Source: "environment", State: "unverified"})
 	}
-	store, err := c.credentials()
+	store, backend, err := c.credentials()
 	if err != nil {
 		return c.authStorageError()
 	}
 	record, err := store.load()
 	if errors.Is(err, errNoCredential) {
-		return c.emit(authReport{Source: "none", State: "unauthenticated"})
+		return c.emit(authReport{Source: "none", Backend: backend, State: "unauthenticated"})
 	}
 	if err != nil || !record.valid(apiOrigin) {
 		return c.authStorageError()
 	}
-	report := authReport{Source: "stored", State: "unverified", ExpiresAtMS: record.ExpiresAtMS}
+	report := authReport{Source: "stored", Backend: backend, State: "unverified", ExpiresAtMS: record.ExpiresAtMS}
 	if !logout && record.ExpiresAtMS <= time.Now().UnixMilli() {
 		report.State = "expired"
 		return c.emit(report)
@@ -260,5 +257,5 @@ func (c cli) authInspect(ctx context.Context, logout bool) int {
 		c.diagnostic("Remote credential is inactive, but local removal failed. Check credential storage.")
 		return 1
 	}
-	return c.emit(authReport{Source: "none", State: "unauthenticated"})
+	return c.emit(authReport{Source: "none", Backend: backend, State: "unauthenticated"})
 }

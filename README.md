@@ -73,7 +73,7 @@ tooley version
 tooley tools list
 ```
 
-Catalogue discovery needs no credentials. Set `TOOLEY_API_TOKEN` securely in your environment for protected commands. See the [CLI README](packages/cli/README.md) for authentication, commands, provenance verification and safe automation.
+Catalogue discovery needs no credentials. Use `tooley auth` for device authorisation or set `TOOLEY_API_TOKEN` securely in your environment for protected commands. See the [CLI README](packages/cli/README.md) for authentication, commands, provenance verification and safe automation.
 
 ## Shared API contract
 

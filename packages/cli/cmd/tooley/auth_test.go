@@ -95,6 +95,9 @@ func TestDeviceLifecycle(t *testing.T) {
 			t.Fatal("credential leaked")
 		}
 	}
+	if !strings.Contains(out.String(), `"backend":"keyring"`) {
+		t.Fatal("credential backend missing from authentication report")
+	}
 	if strings.Contains(out.String(), "ABCDEFG2") {
 		t.Fatal("user code leaked to stdout")
 	}

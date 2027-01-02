@@ -65,24 +65,32 @@ func (s fileStore) name() string {
 	return hex.EncodeToString(hash[:]) + ".json"
 }
 
-func (s fileStore) read(fd int) (credentialRecord, error) {
-	f, err := unix.Openat(fd, s.name(), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+func (s fileStore) readBytes(fd int, name string) ([]byte, error) {
+	f, err := unix.Openat(fd, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if errors.Is(err, unix.ENOENT) {
-		return credentialRecord{}, errNoCredential
+		return nil, errNoCredential
 	}
 	if err != nil {
-		return credentialRecord{}, errUnsafeCredential
+		return nil, errUnsafeCredential
 	}
 	file := os.NewFile(uintptr(f), "credential")
 	defer file.Close()
 	var st unix.Stat_t
 	if unix.Fstat(f, &st) != nil || st.Uid != uint32(os.Geteuid()) ||
 		st.Mode&unix.S_IFMT != unix.S_IFREG || st.Mode&07777 != 0600 || st.Nlink != 1 || st.Size > 4096 {
-		return credentialRecord{}, errUnsafeCredential
+		return nil, errUnsafeCredential
 	}
 	data, err := io.ReadAll(io.LimitReader(file, 4097))
 	if err != nil {
-		return credentialRecord{}, errUnsafeCredential
+		return nil, errUnsafeCredential
+	}
+	return data, nil
+}
+
+func (s fileStore) read(fd int) (credentialRecord, error) {
+	data, err := s.readBytes(fd, s.name())
+	if err != nil {
+		return credentialRecord{}, err
 	}
 	return decodeCredential(s.origin, data)
 }
@@ -112,16 +120,28 @@ func (s fileStore) save(r credentialRecord) error {
 	if err != nil {
 		return errUnsafeCredential
 	}
+	if err := s.writeBytes(fd, s.name(), data); err != nil {
+		return err
+	}
+	actual, err := s.read(fd)
+	if err != nil || actual != r {
+		return errUnsafeCredential
+	}
+	return nil
+}
+
+// The caller must first validate the existing destination with readBytes.
+func (s fileStore) writeBytes(fd int, name string, data []byte) error {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return errUnsafeCredential
 	}
-	name := ".tmp-" + hex.EncodeToString(random[:])
-	f, err := unix.Openat(fd, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
+	tempName := ".tmp-" + hex.EncodeToString(random[:])
+	f, err := unix.Openat(fd, tempName, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
 	if err != nil {
 		return errUnsafeCredential
 	}
-	defer unix.Unlinkat(fd, name, 0)
+	defer unix.Unlinkat(fd, tempName, 0)
 	file := os.NewFile(uintptr(f), "temporary credential")
 	if unix.Fchmod(f, 0600) != nil {
 		_ = file.Close()
@@ -130,14 +150,67 @@ func (s fileStore) save(r credentialRecord) error {
 	_, writeErr := file.Write(data)
 	syncErr := file.Sync()
 	closeErr := file.Close()
-	if writeErr != nil || syncErr != nil || closeErr != nil || unix.Renameat(fd, name, fd, s.name()) != nil {
+	if writeErr != nil || syncErr != nil || closeErr != nil || unix.Renameat(fd, tempName, fd, name) != nil {
 		return errUnsafeCredential
 	}
 	if err := unix.Fsync(fd); err != nil && !errors.Is(err, unix.EINVAL) {
 		return errUnsafeCredential
 	}
-	actual, err := s.read(fd)
-	if err != nil || actual != r {
+	return nil
+}
+
+func newBackendPreference(origin string) (backendPreference, error) {
+	store, err := newFileStore(origin)
+	if err != nil {
+		return nil, err
+	}
+	return store.(fileStore), nil
+}
+
+func (s fileStore) backendName() string {
+	return s.name() + ".backend"
+}
+
+func (s fileStore) readBackend(fd int) (string, error) {
+	data, err := s.readBytes(fd, s.backendName())
+	if errors.Is(err, errNoCredential) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	backend := string(data)
+	if backend != "keyring" && backend != "file" {
+		return "", errUnsafeCredential
+	}
+	return backend, nil
+}
+
+func (s fileStore) loadBackend() (string, error) {
+	fd, err := s.directory()
+	if err != nil {
+		return "", err
+	}
+	defer unix.Close(fd)
+	return s.readBackend(fd)
+}
+
+func (s fileStore) saveBackend(backend string) error {
+	if backend != "keyring" && backend != "file" {
+		return errUnsafeCredential
+	}
+	fd, err := s.directory()
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	if _, err := s.readBackend(fd); err != nil {
+		return err
+	}
+	if err := s.writeBytes(fd, s.backendName(), []byte(backend)); err != nil {
+		return err
+	}
+	if actual, err := s.readBackend(fd); err != nil || actual != backend {
 		return errUnsafeCredential
 	}
 	return nil

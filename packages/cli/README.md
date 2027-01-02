@@ -33,7 +33,11 @@ gh attestation verify tooley-v0.1.0-linux-amd64.tar.gz \
 
 Run `tooley auth` to open the verification page. Enter the displayed user code and approve the request. For headless environments use `tooley auth --no-browser`. `tooley auth status` checks the stored credential; `tooley auth logout` revokes it remotely before removing it locally. Credentials expire after 30 days and are not refreshed automatically. A failed or ambiguous claim must not be retried; inspect Manage Credits before starting again.
 
-By default credentials are stored in the OS keyring (Secret Service, macOS Keychain or Windows Credential Manager), keyed by the exact API origin. On Linux/macOS, explicitly select `TOOLEY_CREDENTIAL_STORE=file` for an owner-only file under the OS configuration directory's `tooley/` subdirectory. The file is not encrypted; insecure permissions, symlinks and unsupported platforms are refused. Keep the selected store consistent for all commands. No silent fallback is performed. Do not run simultaneous authentication or logout operations for the same origin.
+The CLI prefers the OS keyring (Secret Service, macOS Keychain or Windows Credential Manager). On first authorisation on Linux/macOS, if the keyring cannot be accessed, an interactive terminal asks whether to use a private, **unencrypted** local file instead. Answering yes remembers the selection per API origin. Declining, EOF or non-interactive input never grants consent. For unattended first use, explicitly run `TOOLEY_CREDENTIAL_STORE=file tooley auth --no-browser` on a supported system. You do not need to export that variable for later commands.
+
+The preference and any file credential live under the OS configuration directory's `tooley/` subdirectory (normally `~/.config/tooley/` on Linux), protected by owner-only directory and file permissions. Symlinks, hard-linked files, malformed preferences and insecure permissions are refused. A selected keyring or file store is never silently replaced if it becomes unavailable. `tooley auth status` reports the backend (`keyring` or `file`); logout revokes and removes the credential but retains the selection.
+
+`TOOLEY_CREDENTIAL_STORE=keyring` or `file` explicitly overrides the backend for an individual command. An authorisation remembers an explicit choice only if the previously selected backend is empty (or no selection exists); log out first before switching. Other commands do not change the remembered backend. For a legacy file credential created before selection was remembered, run `TOOLEY_CREDENTIAL_STORE=file tooley auth` once: it adopts the existing file without issuing another credential (the command reports that a credential already exists). An inaccessible legacy keyring may still contain an authorised device; check Manage Credits before choosing the fallback. No file fallback is supported on Windows. Do not run simultaneous authentication or logout operations for the same origin.
 
 An explicit `TOOLEY_API_TOKEN` overrides stored authentication for protected operations and is never persisted. Unset it before device authorisation or logout. Public operations remain anonymous. No credentials are accepted in CLI flags. 
 
@@ -41,6 +45,8 @@ Production origins are `https://api.tooley.work` and `https://tooley.work`. Runt
 
 ```sh
 go work init ./packages/go ./packages/cli
+# Until the matching SDK tag is published:
+go work edit -replace=github.com/Kelcode-Dev/tooley-sdks/packages/go@v0.2.0=./packages/go
 cd packages/cli
 go build -ldflags '-X main.apiOrigin=https://tooley-api.gizzmoshifu.uk -X main.verificationOrigin=https://tooley.gizzmoshifu.uk' -o tooley-dev ./cmd/tooley
 ```
