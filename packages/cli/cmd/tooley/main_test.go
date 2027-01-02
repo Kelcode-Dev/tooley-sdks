@@ -398,3 +398,43 @@ func TestSDKVersionFromBuildMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestSubmissionRateLimitDiagnostic(t *testing.T) {
+	for _, tc := range []struct {
+		name, header string
+		want         bool
+	}{
+		{name: "valid delay", header: "17", want: true},
+		{name: "invalid delay", header: "not-a-delay"},
+		{name: "no delay"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			c, out, diag, env := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.Method != "POST" || r.Header.Get("Idempotency-Key") == "" {
+					t.Error("expected one keyed submission")
+				}
+				if tc.header != "" {
+					w.Header().Set("Retry-After", tc.header)
+				}
+				w.WriteHeader(http.StatusTooManyRequests)
+				fmt.Fprint(w, `{"code":"R_RATE_LIMIT","message":"untrusted body"}`)
+			})
+			delete(env, "TOOLEY_IDEMPOTENCY_KEY")
+			if code := c.run(context.Background(), []string{"tools", "submit", "example"}); code != 1 || calls.Load() != 1 {
+				t.Fatal("rate-limited submission was retried or unexpectedly succeeded")
+			}
+			if strings.Contains(diag.String(), "Retry-After:") != tc.want ||
+				(tc.want && !strings.Contains(diag.String(), "Retry-After: 17 seconds.")) ||
+				strings.Contains(diag.String(), "untrusted body") ||
+				strings.Contains(diag.String(), "not-a-delay") {
+				t.Fatal("incorrect rate limit diagnostic")
+			}
+			var recovery map[string]string
+			if err := json.Unmarshal(out.Bytes(), &recovery); err != nil || !validKey(recovery["idempotency_key"]) || len(recovery) != 1 {
+				t.Fatal("missing generated recovery key or unexpected stdout fields")
+			}
+		})
+	}
+}

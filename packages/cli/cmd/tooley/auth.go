@@ -94,7 +94,11 @@ func (c cli) auth(ctx context.Context, args []string) int {
 			return c.authStorageError()
 		}
 		if !*replace {
-			return c.badUsage("A device credential already exists. Log out first, or use --replace after revoking the old device in Manage Credits.")
+			if old.ExpiresAtMS <= time.Now().UnixMilli() {
+				return c.badUsage("The stored device credential has expired. Run tooley auth --replace.")
+			}
+			c.diagnostic("Existing device credential found. No new authorisation requested; checking its status.")
+			return c.authInspect(ctx, false)
 		}
 		c.diagnostic("Replacing a local credential does not revoke it remotely. Revoke the previous device in Manage Credits.")
 	} else if !errors.Is(err, errNoCredential) {
@@ -153,7 +157,7 @@ func (c cli) auth(ctx context.Context, args []string) int {
 				c.diagnostic("A device may have been issued but could not be stored. Revoke it in Manage Credits before starting again.")
 				return 1
 			}
-			return c.emit(authReport{Source: "stored", Backend: backend, State: "active", ExpiresAtMS: record.ExpiresAtMS})
+			return c.emit(storedAuthReport(backend, "active", record))
 		}
 		if claim.State == nil || claim.State.Status != "pending" {
 			c.diagnostic("Authorisation ended without a credential. Inspect Manage Credits before starting again.")
@@ -205,6 +209,17 @@ type authReport struct {
 	Backend     string `json:"backend,omitempty"`
 	State       string `json:"state"`
 	ExpiresAtMS int64  `json:"expires_at_ms,omitempty"`
+	ExpiresAt   string `json:"expires_at,omitempty"`
+}
+
+func storedAuthReport(backend, state string, record credentialRecord) authReport {
+	return authReport{
+		Source:      "stored",
+		Backend:     backend,
+		State:       state,
+		ExpiresAtMS: record.ExpiresAtMS,
+		ExpiresAt:   time.UnixMilli(record.ExpiresAtMS).UTC().Format(time.RFC3339Nano),
+	}
 }
 
 func (c cli) authInspect(ctx context.Context, logout bool) int {
@@ -225,7 +240,7 @@ func (c cli) authInspect(ctx context.Context, logout bool) int {
 	if err != nil || !record.valid(apiOrigin) {
 		return c.authStorageError()
 	}
-	report := authReport{Source: "stored", Backend: backend, State: "unverified", ExpiresAtMS: record.ExpiresAtMS}
+	report := storedAuthReport(backend, "unverified", record)
 	if !logout && record.ExpiresAtMS <= time.Now().UnixMilli() {
 		report.State = "expired"
 		return c.emit(report)
@@ -241,6 +256,7 @@ func (c cli) authInspect(ctx context.Context, logout bool) int {
 			return c.emit(report)
 		}
 		c.diagnostic("Credential validity could not be confirmed. The stored credential has been retained.")
+		c.rateLimitDiagnostic(err)
 		_ = c.emit(report)
 		return 1
 	}
@@ -251,6 +267,7 @@ func (c cli) authInspect(ctx context.Context, logout bool) int {
 	invalid := errors.As(err, &apiErr) && apiErr.Status == 401 && apiErr.Code == "J_CREDENTIAL_INVALID"
 	if !invalid && (err != nil || !revoked.Revoked || revoked.CredentialID != record.CredentialID) {
 		c.diagnostic("Remote revocation could not be confirmed. Your credential has been retained; retry or revoke it in Manage Credits.")
+		c.rateLimitDiagnostic(err)
 		return 1
 	}
 	if err := store.remove(record); err != nil {

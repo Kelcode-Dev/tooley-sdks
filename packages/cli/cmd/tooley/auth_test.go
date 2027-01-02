@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -97,6 +98,13 @@ func TestDeviceLifecycle(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `"backend":"keyring"`) {
 		t.Fatal("credential backend missing from authentication report")
+	}
+	var report authReport
+	if err := json.NewDecoder(strings.NewReader(out.String())).Decode(&report); err != nil {
+		t.Fatal(err)
+	}
+	if report.ExpiresAtMS != expiry || report.ExpiresAt != time.UnixMilli(expiry).UTC().Format(time.RFC3339Nano) {
+		t.Fatal("authorisation expiry representations differ")
 	}
 	if strings.Contains(out.String(), "ABCDEFG2") {
 		t.Fatal("user code leaked to stdout")
@@ -209,5 +217,117 @@ func TestRateLimitedClaimRespectsBackoff(t *testing.T) {
 	if c.run(context.Background(), []string{"auth", "--no-browser"}) == 0 || calls != 2 ||
 		len(delays) != 2 || delays[0] != 5*time.Second || delays[1] != 12*time.Second {
 		t.Fatal("rate limit or terminal state handling failed")
+	}
+}
+
+func TestAdoptExistingCredential(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		expiry time.Duration
+		status int
+		code   int
+		state  string
+	}{
+		{name: "active", expiry: time.Hour, status: 200, state: "active"},
+		{name: "expired", expiry: -time.Hour, code: 2},
+		{name: "unverified", expiry: time.Hour, status: 503, code: 1, state: "unverified"},
+		{name: "rate limited", expiry: time.Hour, status: 429, code: 1, state: "unverified"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record := credentialRecord{
+				Origin: apiOrigin, Token: "tfc-" + strings.Repeat("a", 43),
+				CredentialID: "dc-test", ExpiresAtMS: time.Now().Add(tc.expiry).UnixMilli(),
+			}
+			file := &memoryStore{record: record}
+			preference := &memoryPreference{}
+			calls := 0
+			c, out, diag, env := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				if r.Method != "GET" || r.URL.Path != "/v1/device" || r.Header.Get("Authorization") != "Bearer "+record.Token {
+					t.Error("existing credential adoption must only inspect the existing device")
+				}
+				w.Header().Set("Retry-After", "12")
+				w.WriteHeader(tc.status)
+				if tc.status == 200 {
+					fmt.Fprintf(w, `{"credential_id":"dc-test","state":"active","expires_at_ms":%d}`, record.ExpiresAtMS)
+				}
+			})
+			delete(env, "TOOLEY_API_TOKEN")
+			env["TOOLEY_CREDENTIAL_STORE"] = "file"
+			c.preferenceFactory = func(string) (backendPreference, error) { return preference, nil }
+			c.storeFactory = func(_, backend string) (credentialStore, error) {
+				if backend != "file" {
+					t.Error("wrong selected backend")
+				}
+				return file, nil
+			}
+			if code := c.run(context.Background(), []string{"auth", "--no-browser"}); code != tc.code {
+				t.Fatalf("exit %d: %s", code, diag)
+			}
+			if preference.backend != "file" || file.record != record {
+				t.Fatal("existing credential was not adopted unchanged")
+			}
+			if tc.state == "" {
+				if calls != 0 || out.Len() != 0 {
+					t.Fatal("expired credential unexpectedly reported success")
+				}
+				return
+			}
+			var report authReport
+			if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			at, err := time.Parse(time.RFC3339Nano, report.ExpiresAt)
+			if err != nil || at.UnixMilli() != record.ExpiresAtMS || report.ExpiresAtMS != record.ExpiresAtMS ||
+				report.State != tc.state || report.Backend != "file" || calls != 1 {
+				t.Fatal("incorrect adoption report")
+			}
+			if strings.Contains(out.String()+diag.String(), record.Token) {
+				t.Fatal("credential leaked")
+			}
+			if tc.status == 429 && !strings.Contains(diag.String(), "Retry-After: 12 seconds.") {
+				t.Fatal("missing rate limit diagnostic")
+			}
+			if tc.status == 200 {
+				delete(env, "TOOLEY_CREDENTIAL_STORE")
+				out.Reset()
+				if code := c.run(context.Background(), []string{"auth", "status"}); code != 0 || calls != 2 {
+					t.Fatal("adopted backend not used on next invocation")
+				}
+				if code := c.run(context.Background(), []string{"auth", "--no-browser"}); code != 0 || calls != 3 {
+					t.Fatal("repeated auth was not idempotent")
+				}
+			}
+		})
+	}
+}
+
+func TestExpiredAndAbsentAuthReports(t *testing.T) {
+	store := &memoryStore{}
+	c, out, _, env := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("local status must not call the server for missing or expired credentials")
+		w.WriteHeader(500)
+	})
+	delete(env, "TOOLEY_API_TOKEN")
+	c.storeFactory = func(string, string) (credentialStore, error) { return store, nil }
+	if code := c.run(context.Background(), []string{"auth", "status"}); code != 0 ||
+		strings.Contains(out.String(), "expires_at") {
+		t.Fatal("absent credential report included expiry")
+	}
+	out.Reset()
+	store.record = credentialRecord{
+		Origin: apiOrigin, Token: "tfc-" + strings.Repeat("a", 43),
+		CredentialID: "dc-test", ExpiresAtMS: time.Now().Add(-time.Hour).UnixMilli(),
+	}
+	if code := c.run(context.Background(), []string{"auth", "status"}); code != 0 {
+		t.Fatal("expired status failed")
+	}
+	var report authReport
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.State != "expired" || report.ExpiresAtMS != store.record.ExpiresAtMS ||
+		report.ExpiresAt != time.UnixMilli(store.record.ExpiresAtMS).UTC().Format(time.RFC3339Nano) {
+		t.Fatal("incorrect expired status")
 	}
 }

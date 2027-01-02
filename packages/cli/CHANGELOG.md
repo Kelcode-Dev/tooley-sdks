@@ -5,6 +5,7 @@
 - Browser and headless device authorisation, status and remote revocation
 - Origin-bound OS credential storage, persistent backend selection and consent-based POSIX file fallback
 - Compiled API and portal origins; environment token support retained
+- Successful existing-credential adoption, UTC expiry dates and rate-limit retry diagnostics
 
 ## 0.1.0
 

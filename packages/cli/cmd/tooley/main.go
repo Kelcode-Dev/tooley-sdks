@@ -100,11 +100,25 @@ func (c cli) failed(ctx context.Context, err error, message string) int {
 	var apiErr *tooley.Error
 	if errors.As(err, &apiErr) {
 		c.diagnostic(message + ": " + apiErr.Error())
+		c.rateLimitDiagnostic(err)
 	} else {
 		// Never echo arbitrary transport errors, input, file paths or secrets.
 		c.diagnostic(message)
 	}
 	return 1
+}
+
+// Report only the SDK-parsed delay, never arbitrary response headers or bodies.
+// Round fractional seconds up (HTTP-date Retry-After) without overflowing.
+func (c cli) rateLimitDiagnostic(err error) {
+	var apiErr *tooley.Error
+	if errors.As(err, &apiErr) && apiErr.Status == 429 && apiErr.RetryAfter > 0 {
+		seconds := apiErr.RetryAfter / time.Second
+		if apiErr.RetryAfter%time.Second != 0 {
+			seconds++
+		}
+		c.diagnostic(fmt.Sprintf("Retry-After: %d seconds.", seconds))
+	}
 }
 
 func (c cli) emit(value any) int {
